@@ -1,0 +1,25 @@
+# toys tier for casuconsulto.click (dec 15 2026).
+# the global block must sit at the very top of the Caddyfile;
+# the two site blocks append at the end. on-demand tls mints a
+# per-toy cert only when toys-host's /ask approves the label
+# (its directory exists in /srv/toys), so random labels under
+# the wildcard can't burn let's encrypt rate limit.
+
+{
+	on_demand_tls {
+		ask http://127.0.0.1:8016/ask
+	}
+}
+
+# public directory of all toys
+toys.casuconsulto.click {
+	reverse_proxy 127.0.0.1:8016
+}
+
+# every toy: <name>.toys.casuconsulto.click
+*.toys.casuconsulto.click {
+	tls {
+		on_demand
+	}
+	reverse_proxy 127.0.0.1:8016
+}

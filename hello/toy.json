@@ -1,0 +1,24 @@
+{
+  "toy_version": 1,
+  "status": "toy",
+  "label": "hello",
+  "title": "hello, toybox",
+  "description": "seed toy proving the toys tier end to end",
+  "created": "2026-12-15",
+  "canonical_host": "hello.casuconsulto.click",
+  "preview_label": "hello",
+  "preview_host": "hello.preview.casuconsulto.click",
+  "source_dir": null,
+  "deploy_set": [
+    "index.html",
+    "assets"
+  ],
+  "preview_set": [
+    "index.html",
+    "assets"
+  ],
+  "verify_urls": [
+    "https://hello.casuconsulto.click/"
+  ],
+  "notes": "born as a toy at hello.toys.casuconsulto.click; fill in source_dir/vercel_project at promotion"
+}

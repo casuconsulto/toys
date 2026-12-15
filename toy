@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""toy: scaffold, push, list, and remove rapid prototypes.
+
+    toy new <name> [dir]     scaffold a project-shaped toy
+    toy push <dir> [name]    rsync a toy to the box, print its url
+    toy list                 what's in the toybox
+    toy rm <name>            remove a toy from the box (asks first)
+
+a toy is an idea, not a project: no repo, no registry entry, no
+deploy token. but it is structured like a project from birth —
+index.html at the root, assets/, README.md, and toy.json carrying
+the fields a deployment manifest will need — so promotion to dev
+(preview tier) and then prod is filling in blanks, not
+restructuring. `toy push` generates toy.json if it's missing.
+
+env: TOYS_SSH_HOST (default tacitus@cloud.casuconsulto.click),
+TOYS_SSH_KEY (default /home/hatch/.ssh/id_ed25519).
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+
+SSH_HOST = os.environ.get("TOYS_SSH_HOST", "tacitus@cloud.casuconsulto.click")
+SSH_KEY = os.environ.get("TOYS_SSH_KEY", "/home/hatch/.ssh/id_ed25519")
+BOX_IP = "172.86.85.253"
+LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+RESERVED = {"www", "api", "admin", "ask", "index"}
+
+
+def die(msg):
+    print(f"toy: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def check_label(name):
+    if not LABEL_RE.match(name or "") or name in RESERVED:
+        die(f"bad toy name {name!r}: lowercase letters, digits, "
+            f"hyphens; not one of {sorted(RESERVED)}")
+    return name
+
+
+def ssh_args():
+    return ["ssh", "-i", SSH_KEY, "-o", "IdentitiesOnly=yes",
+            "-o", "StrictHostKeyChecking=accept-new",
+            "-o", "ProxyCommand=none", "-p", "22"]
+
+
+def toy_manifest(name, title=None, description=""):
+    """the promotion-ready stub. field names mirror the
+    deploy-budget registry manifest (manifest_version 1) so a
+    promoted toy's registry entry is mostly already written."""
+    return {
+        "toy_version": 1,
+        "status": "toy",
+        "label": name,
+        "title": title or name,
+        "description": description,
+        "created": date.today().isoformat(),
+        "canonical_host": f"{name}.casuconsulto.click",
+        "preview_label": name,
+        "preview_host": f"{name}.preview.casuconsulto.click",
+        "source_dir": None,
+        "deploy_set": ["index.html", "assets"],
+        "preview_set": ["index.html", "assets"],
+        "verify_urls": [f"https://{name}.casuconsulto.click/"],
+        "notes": f"born as a toy at {name}.toys.casuconsulto.click; "
+                 "fill in source_dir/vercel_project at promotion",
+    }
+
+
+INDEX_TEMPLATE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{title}</title>
+<!-- asset paths absolute from root (/assets/...) so the toy
+     works unchanged at its toy host, its preview host, and
+     its canonical host after promotion. -->
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<main>
+<h1>{title}</h1>
+<p>a toy. poke it.</p>
+</main>
+<script src="/assets/app.js"></script>
+</body></html>
+"""
+
+README_TEMPLATE = """# {name}
+
+status: toy — an idea/prototype at
+https://{name}.toys.casuconsulto.click/, not a project yet.
+no repo, no registry entry, no deploy token.
+
+{description}
+
+## promotion
+
+when this earns it: repo under ozmos343, source_dir filled in
+toy.json, registry entry from toy.json's fields via
+deploy-budget's new-project.py, born on preview
+({name}.preview.casuconsulto.click), prod when oz flips the
+switch. the toy url then redirects or tombstones.
+"""
+
+
+def scaffold(name, dest):
+    dest = Path(dest)
+    if dest.exists() and any(dest.iterdir()):
+        die(f"{dest} exists and is not empty")
+    (dest / "assets").mkdir(parents=True, exist_ok=True)
+    (dest / "index.html").write_text(INDEX_TEMPLATE.format(title=name))
+    (dest / "assets" / "style.css").write_text(
+        "body{background:#0a0a0c;color:#e8e8e8;"
+        "font-family:ui-monospace,monospace;margin:2rem}\n")
+    (dest / "assets" / "app.js").write_text(
+        f"console.log({name!r} + ' toy');\n")
+    (dest / "toy.json").write_text(
+        json.dumps(toy_manifest(name), indent=2) + "\n")
+    (dest / "README.md").write_text(
+        README_TEMPLATE.format(name=name, description=""))
+    print(f"scaffolded {dest}/ — push it with: toy push {dest} {name}")
+
+
+def ensure_manifest(src, name):
+    path = src / "toy.json"
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text())
+            if data.get("label") not in (None, name):
+                print(f"toy: warning: toy.json label "
+                      f"{data.get('label')!r} != push name {name!r}",
+                      file=sys.stderr)
+            return
+        except ValueError:
+            die(f"{path} is not valid json; fix it before pushing")
+    path.write_text(json.dumps(toy_manifest(name), indent=2) + "\n")
+    print(f"toy: wrote {path} (promotion-ready manifest stub)")
+
+
+def push(src, name):
+    src = Path(src).expanduser()
+    if not src.is_dir():
+        die(f"{src} is not a directory")
+    if not (src / "index.html").is_file():
+        die(f"{src}/index.html missing — a toy needs one at its root")
+    ensure_manifest(src, name)
+    cmd = ["rsync", "-az", "--delete",
+           "--exclude", ".git/", "--exclude", "node_modules/",
+           "-e", " ".join(ssh_args()),
+           f"{src}/", f"{SSH_HOST}:/srv/toys/{name}/"]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        die(f"rsync failed:\n{proc.stderr.strip()}")
+    url = f"https://{name}.toys.casuconsulto.click/"
+    # verify against the box directly (vm dns is proxied); the
+    # first hit also triggers on-demand cert issuance, so retry.
+    for attempt in range(6):
+        check = subprocess.run(
+            ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+             "--resolve", f"{name}.toys.casuconsulto.click:443:{BOX_IP}",
+             "--max-time", "20", url],
+            capture_output=True, text=True)
+        if check.stdout.strip() == "200":
+            print(f"live: {url}")
+            return
+        if attempt < 5:
+            subprocess.run(["sleep", "5"])
+    print(f"pushed, but {url} did not verify 200 yet "
+          f"(last: {check.stdout.strip() or 'no response'}). "
+          "dns/cert may still be settling — check again shortly.",
+          file=sys.stderr)
+
+
+def box(script):
+    proc = subprocess.run(ssh_args() + [SSH_HOST, script],
+                          capture_output=True, text=True, timeout=60)
+    if proc.returncode != 0:
+        die(f"box command failed:\n{proc.stderr.strip()}")
+    return proc.stdout
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 1
+    cmd, args = argv[1], argv[2:]
+    if cmd == "new" and args:
+        name = check_label(args[0])
+        scaffold(name, args[1] if len(args) > 1 else name)
+    elif cmd == "push" and args:
+        name = check_label(args[1] if len(args) > 1
+                           else Path(args[0]).resolve().name)
+        push(args[0], name)
+    elif cmd == "list":
+        print(box("ls -1 /srv/toys 2>/dev/null") or "(empty toybox)")
+    elif cmd == "rm" and args:
+        name = check_label(args[0])
+        answer = input(f"remove toy {name!r} from the box? [y/N] ")
+        if answer.strip().lower() != "y":
+            print("kept.")
+            return 0
+        box(f"rm -rf /srv/toys/{name}")
+        print(f"removed {name}.")
+    else:
+        print(__doc__)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

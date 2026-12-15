@@ -1,0 +1,16 @@
+[Unit]
+Description=toys rapid-prototype host (casuconsulto.click toybox)
+After=network.target
+
+[Service]
+Type=simple
+User=tacitus
+WorkingDirectory=/srv/toys-host
+Environment=TOYS_ROOT=/srv/toys
+Environment=TOYS_HOST_PORT=8016
+ExecStart=/usr/bin/python3 /srv/toys-host/toys_host.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
