@@ -3,9 +3,12 @@
 the rapid-prototype tier for casuconsulto.click. oz, dec 15
 2026: new ideas and rapid prototypes get pushed to
 `<name>.toys.casuconsulto.click` for a rapid preview. toys are
-not part of the deployment architecture — no repo, no registry
-entry, no manifest gate, no deploy token. they're ideas, not
-projects. the public directory of everything in the toybox is
+not part of the deployment architecture — no repo of their own,
+no registry entry, no manifest gate, no deploy token. they're
+ideas, not projects. all toys are committed to this shared repo
+under `toys/<name>/` (oz, dec 15 2026: one repo instead of
+none — history from birth), and the box serves a checkout of
+it, each directory as its own subdomain. the public directory of everything in the toybox is
 https://toys.casuconsulto.click/.
 
 ## tiers
@@ -18,12 +21,14 @@ https://toys.casuconsulto.click/.
 
 ## using it
 
-    toy new <name> [dir]    scaffold a project-shaped toy
-    toy push <dir> [name]   rsync to the box, verify, print url
+    toy new <name>          scaffold toys/<name> in this repo
+    toy push <name>         commit + push + box pull, verify url
+    toy push <dir> [name]   import an outside dir as a toy, push
     toy list                what's in the toybox
     toy rm <name>           remove a toy (asks first)
 
-pushing is one rsync to `/srv/toys/<name>/` on the cloudzy box.
+pushing commits `toys/<name>/` (only that path), pushes to
+github, and the box pulls the checkout it serves from.
 static only — a toy that needs a backend is asking for
 architecture, and that's the promotion signal.
 
@@ -32,7 +37,7 @@ architecture, and that's the promotion signal.
 a toy doesn't get a repo, but it's structured so promotion is
 filling in blanks, not restructuring:
 
-    <name>/
+    toys/<name>/
       index.html    root-shaped; asset paths absolute (/assets/…)
                     so it works unchanged at toy, preview, and
                     canonical hosts
@@ -52,8 +57,9 @@ page reads title/description from it.
 
 when a toy earns it:
 
-1. repo under ozmos343, toy dir becomes the source dir
-   (fill in `source_dir` in toy.json).
+1. extract `toys/<name>/` into its own repo under ozmos343
+   with history intact (git subtree split), toy dir becomes
+   the source dir (fill in `source_dir` in toy.json).
 2. registry entry in deploy-budget from toy.json's fields,
    bootstrapped with `driver/new-project.py <label>` —
    preview vhost, born on preview.
@@ -70,7 +76,7 @@ when a toy earns it:
   with on-demand tls, proxying to toys-host on 127.0.0.1:8016.
   see `caddy/toys.caddy`. on-demand mints a per-toy cert only
   when toys-host's `/ask` endpoint approves the label — its
-  directory exists in `/srv/toys` — so random labels can't
+  directory exists in the checkout — so random labels can't
   burn let's encrypt rate limit. no wildcard cert, no porkbun
   api key on the box.
 - toys-host (`toys_host.py`, stdlib only, systemd unit
@@ -83,8 +89,8 @@ when a toy earns it:
 
 ## box layout
 
-    /srv/toys/<name>/       toy contents (rsync target)
-    /srv/toys-host/         toys_host.py (this repo, deployed)
+    /srv/toys-repo/         checkout of this repo (box pulls on push)
+    /srv/toys-repo/toys/    toy directories, served as subdomains
     /etc/systemd/system/toys-host.service
     /etc/caddy/Caddyfile    global on_demand_tls ask + toys blocks
 

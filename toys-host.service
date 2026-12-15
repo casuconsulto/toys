@@ -5,10 +5,10 @@ After=network.target
 [Service]
 Type=simple
 User=tacitus
-WorkingDirectory=/srv/toys-host
-Environment=TOYS_ROOT=/srv/toys
+WorkingDirectory=/srv/toys-repo
+Environment=TOYS_ROOT=/srv/toys-repo/toys
 Environment=TOYS_HOST_PORT=8016
-ExecStart=/usr/bin/python3 /srv/toys-host/toys_host.py
+ExecStart=/usr/bin/python3 /srv/toys-repo/toys_host.py
 Restart=on-failure
 RestartSec=2
 

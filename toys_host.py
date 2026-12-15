@@ -16,13 +16,13 @@ shape:
   on-demand tls, proxying here (127.0.0.1:8016). the ask
   endpoint below is what keeps on-demand honest: caddy only
   mints a cert for a label whose directory actually exists in
-  /srv/toys, so random labels can't burn let's encrypt rate
+  the repo checkout (/srv/toys-repo/toys), so random labels can't burn let's encrypt rate
   limit. `toys.casuconsulto.click` itself is a normal explicit
   vhost with a normal cert.
 - this service routes by Host header:
     toys.casuconsulto.click        -> public directory of toys
     <name>.toys.casuconsulto.click -> static files from
-                                      /srv/toys/<name>/
+                                      toys/<name>/ in the checkout
   static only. a toy that needs a backend is asking for
   architecture, and that is the promotion signal, not a toys
   feature.
@@ -34,12 +34,13 @@ shape:
   promotion is filling in blanks, not restructuring. the
   directory reads toy.json for title/description when present.
 
-pushing a toy is one rsync (see `toy push` in the repo), or by
-hand:
+all toys are committed to the shared toys repo under
+toys/<name>/; the box serves a checkout of that repo, each
+directory as its own subdomain. pushing a toy is `toy push
+<name>`: commit, push, box pulls, url verified.
 
-    rsync -az --delete ./ tacitus@cloud.casuconsulto.click:/srv/toys/<name>/
-
-env: TOYS_ROOT (default /srv/toys), TOYS_HOST_PORT (default 8016).
+env: TOYS_ROOT (default /srv/toys-repo/toys),
+TOYS_HOST_PORT (default 8016).
 stdlib only.
 """
 
@@ -53,7 +54,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-TOYS_ROOT = Path(os.environ.get("TOYS_ROOT", "/srv/toys"))
+TOYS_ROOT = Path(os.environ.get("TOYS_ROOT", "/srv/toys-repo/toys"))
 PORT = int(os.environ.get("TOYS_HOST_PORT", "8016"))
 BASE_HOST = "toys.casuconsulto.click"
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")

@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """toy: scaffold, push, list, and remove rapid prototypes.
 
-    toy new <name> [dir]     scaffold a project-shaped toy
-    toy push <dir> [name]    rsync a toy to the box, print its url
+    toy new <name>           scaffold toys/<name> in this repo
+    toy push <name>          commit + push + box pull, print url
+    toy push <dir> [name]    import an outside dir as a toy, push
     toy list                 what's in the toybox
-    toy rm <name>            remove a toy from the box (asks first)
+    toy rm <name>            remove a toy (asks first)
 
-a toy is an idea, not a project: no repo, no registry entry, no
-deploy token. but it is structured like a project from birth —
+a toy is an idea, not a project: no repo of its own, no registry
+entry, no deploy token. all toys are committed to this shared
+repo under toys/<name>/ (oz, dec 15 2026 — history from birth,
+one repo instead of none), and the box serves a checkout of it:
+each directory becomes <name>.toys.casuconsulto.click. promotion
+extracts the directory into its own repo with history intact.
+a toy is structured like a project from birth —
 index.html at the root, assets/, README.md, and toy.json carrying
 the fields a deployment manifest will need — so promotion to dev
 (preview tier) and then prod is filling in blanks, not
@@ -28,6 +34,8 @@ from pathlib import Path
 SSH_HOST = os.environ.get("TOYS_SSH_HOST", "tacitus@cloud.casuconsulto.click")
 SSH_KEY = os.environ.get("TOYS_SSH_KEY", "/home/hatch/.ssh/id_ed25519")
 BOX_IP = "172.86.85.253"
+REPO = Path(os.environ.get("TOYS_REPO", Path(__file__).resolve().parent))
+TOYS_DIR = REPO / "toys"
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 RESERVED = {"www", "api", "admin", "ask", "index"}
 
@@ -95,7 +103,8 @@ README_TEMPLATE = """# {name}
 
 status: toy — an idea/prototype at
 https://{name}.toys.casuconsulto.click/, not a project yet.
-no repo, no registry entry, no deploy token.
+no repo of its own (committed to the shared toys repo),
+no registry entry, no deploy token.
 
 {description}
 
@@ -124,7 +133,7 @@ def scaffold(name, dest):
         json.dumps(toy_manifest(name), indent=2) + "\n")
     (dest / "README.md").write_text(
         README_TEMPLATE.format(name=name, description=""))
-    print(f"scaffolded {dest}/ — push it with: toy push {dest} {name}")
+    print(f"scaffolded {dest}/ — push it with: toy push {name}")
 
 
 def ensure_manifest(src, name):
@@ -143,23 +152,38 @@ def ensure_manifest(src, name):
     print(f"toy: wrote {path} (promotion-ready manifest stub)")
 
 
-def push(src, name):
-    src = Path(src).expanduser()
-    if not src.is_dir():
-        die(f"{src} is not a directory")
-    if not (src / "index.html").is_file():
-        die(f"{src}/index.html missing — a toy needs one at its root")
-    ensure_manifest(src, name)
-    cmd = ["rsync", "-az", "--delete",
-           "--exclude", ".git/", "--exclude", "node_modules/",
-           "-e", " ".join(ssh_args()),
-           f"{src}/", f"{SSH_HOST}:/srv/toys/{name}/"]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+def git(*args, check=True):
+    proc = subprocess.run(["git", "-C", str(REPO), *args],
+                          capture_output=True, text=True)
+    if check and proc.returncode != 0:
+        die(f"git {' '.join(args)} failed:\n{proc.stderr.strip()}")
+    return proc
+
+
+def box(script):
+    proc = subprocess.run(ssh_args() + [SSH_HOST, script],
+                          capture_output=True, text=True, timeout=120)
     if proc.returncode != 0:
-        die(f"rsync failed:\n{proc.stderr.strip()}")
+        die(f"box command failed:\n{proc.stderr.strip()}")
+    return proc.stdout
+
+
+def commit_and_ship(name, message):
+    """commit toys/<name> (only that path), push, box pulls the
+    checkout it serves from, verify the url."""
+    git("add", f"toys/{name}")
+    staged = git("diff", "--cached", "--quiet", check=False)
+    if staged.returncode != 0:
+        git("commit", "-q", "-m", message, "--", f"toys/{name}")
+        print(f"committed toys/{name}")
+    else:
+        print(f"toys/{name} unchanged; shipping current head")
+    git("push", "-q", "origin", "main")
+    box("cd /srv/toys-repo && git pull -q --ff-only origin main")
     url = f"https://{name}.toys.casuconsulto.click/"
     # verify against the box directly (vm dns is proxied); the
     # first hit also triggers on-demand cert issuance, so retry.
+    check = None
     for attempt in range(6):
         check = subprocess.run(
             ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
@@ -177,12 +201,31 @@ def push(src, name):
           file=sys.stderr)
 
 
-def box(script):
-    proc = subprocess.run(ssh_args() + [SSH_HOST, script],
-                          capture_output=True, text=True, timeout=60)
-    if proc.returncode != 0:
-        die(f"box command failed:\n{proc.stderr.strip()}")
-    return proc.stdout
+def push(arg, name=None):
+    src = Path(arg).expanduser()
+    if name is None and not src.is_dir():
+        name = check_label(arg)          # toy push <name>
+        src = TOYS_DIR / name
+    else:
+        name = check_label(name or src.resolve().name)
+        if not src.is_dir():
+            die(f"{src} is not a directory")
+        dest = TOYS_DIR / name
+        if src.resolve() != dest.resolve():
+            # import an outside directory into the shared repo
+            dest.mkdir(parents=True, exist_ok=True)
+            proc = subprocess.run(
+                ["rsync", "-a", "--delete", "--exclude", ".git/",
+                 "--exclude", "node_modules/", f"{src}/", f"{dest}/"],
+                capture_output=True, text=True)
+            if proc.returncode != 0:
+                die(f"import rsync failed:\n{proc.stderr.strip()}")
+            print(f"imported {src} -> toys/{name}/")
+        src = dest
+    if not (src / "index.html").is_file():
+        die(f"{src}/index.html missing — a toy needs one at its root")
+    ensure_manifest(src, name)
+    commit_and_ship(name, f"toy: {name}")
 
 
 def main(argv):
@@ -192,21 +235,24 @@ def main(argv):
     cmd, args = argv[1], argv[2:]
     if cmd == "new" and args:
         name = check_label(args[0])
-        scaffold(name, args[1] if len(args) > 1 else name)
+        scaffold(name, TOYS_DIR / name)
     elif cmd == "push" and args:
-        name = check_label(args[1] if len(args) > 1
-                           else Path(args[0]).resolve().name)
-        push(args[0], name)
+        push(args[0], args[1] if len(args) > 1 else None)
     elif cmd == "list":
-        print(box("ls -1 /srv/toys 2>/dev/null") or "(empty toybox)")
+        names = sorted(d.name for d in TOYS_DIR.iterdir()
+                       if d.is_dir()) if TOYS_DIR.is_dir() else []
+        print("\n".join(names) or "(empty toybox)")
     elif cmd == "rm" and args:
         name = check_label(args[0])
-        answer = input(f"remove toy {name!r} from the box? [y/N] ")
+        answer = input(f"remove toy {name!r} from the repo and box? [y/N] ")
         if answer.strip().lower() != "y":
             print("kept.")
             return 0
-        box(f"rm -rf /srv/toys/{name}")
-        print(f"removed {name}.")
+        git("rm", "-q", "-r", f"toys/{name}")
+        git("commit", "-q", "-m", f"toy: remove {name}")
+        git("push", "-q", "origin", "main")
+        box("cd /srv/toys-repo && git pull -q --ff-only origin main")
+        print(f"removed {name} (history kept in the repo).")
     else:
         print(__doc__)
         return 1
