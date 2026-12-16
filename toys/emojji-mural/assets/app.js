@@ -523,7 +523,7 @@ if (typeof document !== 'undefined') {
     ctx.globalAlpha = 1;
     $('png-meta').textContent =
       `${canvas.width}×${canvas.height}px · ${state.mode} · ${state.pngBg} background` +
-      (state.depth > 1
+      (state.depth > 1 && !zoom.on
         ? ` · fractal depth ${state.depth} (lower resolution reads clearer)`
         : '');
 
