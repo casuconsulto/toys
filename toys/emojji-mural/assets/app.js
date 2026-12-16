@@ -663,7 +663,7 @@ if (typeof document !== 'undefined') {
     const period = 7000; // ms per recursion level
     const introMs = state.zoomIntro ? 3500 : 0;
     const elapsed = now - zoom.start;
-    if (elapsed < introMs) {
+    if (introMs > 0 && elapsed >= 0 && elapsed < introMs) {
       const u = Math.max(0, elapsed / introMs);
       const f = u * u * (3 - 2 * u);
       ctx.globalAlpha = 1;
