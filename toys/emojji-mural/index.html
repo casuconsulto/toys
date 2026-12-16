@@ -89,6 +89,7 @@
           <option value="all" selected>all emoji</option>
           <option value="family">target's family</option>
           <option value="close">close family only</option>
+          <option value="similar">similar to target</option>
         </select>
       </label>
       <label>fractal depth (png)
@@ -130,6 +131,15 @@
     </div>
   </section>
 
+  <p class="defs">
+    mosaic palette, defined: <strong>family</strong> = the target's unicode
+    group (food &amp; drink, animals &amp; nature, …) · <strong>close family</strong>
+    = its unicode subgroup (food-prepared, animal-mammal, …) ·
+    <strong>similar to target</strong> = the 72 emoji whose measured
+    fingerprint — 4×4 shape signature, coverage, average color, all read
+    off this device's emoji font — is closest to the target's. taxonomy is
+    unicode's opinion; similarity is a measurement.
+  </p>
   <footer>
     <p>how it works: the emoji is rendered big on a hidden canvas, chopped into a grid, and each
     cell is measured for coverage and brightness. covered cells get stamped with the emoji itself.

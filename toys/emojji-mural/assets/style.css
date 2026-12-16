@@ -120,3 +120,5 @@ footer{color:var(--dim); font-size:.82rem; line-height:1.6; max-width:78ch; marg
   background:rgba(10,10,12,.88); color:var(--dim); border:1px solid var(--line);
   border-radius:999px; padding:.28rem .7rem; font-size:.72rem; pointer-events:none;
 }
+.defs{color:var(--dim); font-size:.82rem; line-height:1.6; max-width:78ch; margin-top:1.2rem}
+.defs strong{color:var(--ink)}

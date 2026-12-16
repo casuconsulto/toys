@@ -266,10 +266,10 @@ if (typeof document !== 'undefined') {
     if (palettePromise) return palettePromise;
     palettePromise = (async () => {
       try {
-        const cached = JSON.parse(localStorage.getItem('emojji-palette-v2') || 'null');
+        const cached = JSON.parse(localStorage.getItem('emojji-palette-v3') || 'null');
         if (Array.isArray(cached) && cached.length > 100) {
-          palette = cached.map(([e, r, g, b, cov, group, sub]) =>
-            ({ e, r, g, b, cov, group, sub }));
+          palette = cached.map(([e, r, g, b, cov, group, sub, sig]) =>
+            ({ e, r, g, b, cov, group, sub, sig }));
           return palette;
         }
       } catch { /* cache is a convenience, rebuild below */ }
@@ -294,14 +294,18 @@ if (typeof document !== 'undefined') {
           ctx.fillText(cand.e, 24, 26);
           const data = ctx.getImageData(0, 0, 48, 48).data;
           let aSum = 0, r = 0, g = 0, b = 0, covered = 0;
-          for (let i = 0; i < data.length; i += 4) {
+          const sig = new Array(16).fill(0);
+          for (let px = 0; px < 48 * 48; px++) {
+            const i = px * 4;
             const a = data[i + 3] / 255;
             if (a > 0.15) covered++;
             aSum += a; r += a * data[i]; g += a * data[i + 1]; b += a * data[i + 2];
+            sig[((px / 48 | 0) / 12 | 0) * 4 + ((px % 48) / 12 | 0)] += a / 144;
           }
           const cov = covered / (48 * 48);
           if (cov < 0.22 || aSum === 0) continue;
-          const entry = { ...cand, r: r / aSum, g: g / aSum, b: b / aSum, cov };
+          const entry = { ...cand, r: r / aSum, g: g / aSum, b: b / aSum, cov,
+                          sig: sig.map(v => Math.round(v * 255)) };
           const key = `${cand.group}|${entry.r >> 4},${entry.g >> 4},${entry.b >> 4}`;
           if (!buckets.has(key)) buckets.set(key, []);
           buckets.get(key).push(entry);
@@ -314,16 +318,39 @@ if (typeof document !== 'undefined') {
         palette.push(...list.slice(0, 3));
       }
       try {
-        localStorage.setItem('emojji-palette-v2', JSON.stringify(
+        localStorage.setItem('emojji-palette-v3', JSON.stringify(
           palette.map(p => [p.e, Math.round(p.r), Math.round(p.g), Math.round(p.b),
-                            Math.round(p.cov * 100) / 100, p.group, p.sub])));
+                            Math.round(p.cov * 100) / 100, p.group, p.sub, p.sig])));
       } catch { /* private mode etc. — palette still works this session */ }
       return palette;
     })();
     return palettePromise;
   }
+  /* similarity, formalized: two emoji are similar insofar as their
+     measured fingerprints agree — 4x4 alpha shape signature (where
+     the ink is), coverage (how much ink), average color. taxonomy
+     (family/close family) is unicode's opinion; this is the
+     device's measurement. score 0..1, 1 = identical fingerprint. */
+  function emojiSimilarity(a, b) {
+    let sigDist = 0;
+    for (let i = 0; i < 16; i++) sigDist += Math.abs((a.sig?.[i] ?? 0) - (b.sig?.[i] ?? 0)) / 255;
+    sigDist /= 16;
+    const colorDist = Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b) / 441;
+    return Math.max(0, 1 - (0.55 * sigDist + 0.2 * Math.abs(a.cov - b.cov) +
+                             0.25 * colorDist));
+  }
   function paletteSubset() {
     if (state.paletteSource === 'all') return { list: palette, note: 'all emoji' };
+    if (state.paletteSource === 'similar') {
+      const target = palette.find(p => p.e === state.emoji);
+      if (!target) return { list: palette, note: 'all emoji (target not in palette)' };
+      const list = [...palette]
+        .map(p => [emojiSimilarity(target, p), p])
+        .sort((a, b) => b[0] - a[0])
+        .slice(0, 72)
+        .map(([, p]) => p);
+      return { list, note: `72 most similar to ${state.emoji} (shape+color)` };
+    }
     const fam = targetFamily();
     if (!fam) return { list: palette, note: 'all emoji (target not in picker data)' };
     let list = palette.filter(p => p.group === fam.group);
@@ -541,7 +568,7 @@ if (typeof document !== 'undefined') {
       const near = [];
       for (let j = 0; j < m; j++) {
         const d = dist(cell, j);
-        if (d <= limit) { const w = Math.exp(-(d - bestD) / 18); near.push([j, w]); total += w; }
+        if (d <= limit) { const w = Math.exp(-(d - bestD) / (8 + variety * 70)); near.push([j, w]); total += w; }
       }
       let pick = seededRandom(seedBase + i * 2654435761) * total;
       for (const [j, w] of near) { pick -= w; if (pick <= 0) return list[j].e; }

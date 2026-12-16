@@ -39,3 +39,12 @@ fractal png resolution doubles per depth level (capped 6144px);
 endless zoom drostes into a focal tile on the page. renders are
 cached/coalesced (sample + mosaic match + sprite) so sliders
 don't drag.
+
+mosaic palette sources, formalized: family = unicode group,
+close family = unicode subgroup, similar = top-72 by measured
+fingerprint similarity (4x4 alpha shape signature + coverage +
+average color, palette cache v3). variety sampling temperature
+scales with the slider so high variety actually spreads picks.
+endless zoom renders procedurally per frame (culled recursion,
+glyph bitmap stamps) at native resolution; fractal depth setting
+is its recursion level.
