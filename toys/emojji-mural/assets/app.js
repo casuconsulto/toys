@@ -555,7 +555,7 @@ if (typeof document !== 'undefined') {
       const dr = cell.r - pr[j], dg = cell.g - pg[j], db = cell.b - pb[j];
       return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg +
                        (2 + (255 - rm) / 256) * db * db) +
-             Math.abs(cell.cov - pc[j]) * 60;
+             Math.abs(cell.coverage - pc[j]) * 60;
     };
     return cells.map((cell, i) => {
       let best = -1, bestD = Infinity;
