@@ -1,0 +1,24 @@
+{
+  "toy_version": 1,
+  "status": "toy",
+  "label": "emojji-mural",
+  "title": "emojji-mural",
+  "description": "",
+  "created": "2026-12-16",
+  "canonical_host": "emojji-mural.casuconsulto.click",
+  "preview_label": "emojji-mural",
+  "preview_host": "emojji-mural.preview.casuconsulto.click",
+  "source_dir": null,
+  "deploy_set": [
+    "index.html",
+    "assets"
+  ],
+  "preview_set": [
+    "index.html",
+    "assets"
+  ],
+  "verify_urls": [
+    "https://emojji-mural.casuconsulto.click/"
+  ],
+  "notes": "born as a toy at emojji-mural.toys.casuconsulto.click; fill in source_dir/vercel_project at promotion"
+}
