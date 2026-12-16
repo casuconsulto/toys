@@ -581,9 +581,9 @@ if (typeof document !== 'undefined') {
   /* endless zoom: droste into a focal tile, rendered procedurally
      every frame at native resolution (culled recursion, glyph
      bitmap stamps) — no scaled-up sprite, so no blur-then-pop at
-     the wrap. recursion level follows the fractal depth setting:
-     depth 1 zooms into a plain emoji (wrap pop is inherent there),
-     depth 2+ wraps seamlessly mural-into-mural. */
+     the wrap. depth-independent: recursion is computed from cell
+     size alone, pieces replaced in place as they grow; the fractal
+     depth setting governs only the still png. */
   const zoom = { on: false, raf: 0, start: 0, fx: 0.5, fy: 0.5,
                  glyphs: null, kinds: null, cells: null, tone: 0,
                  refreshTimer: 0 };
@@ -602,17 +602,14 @@ if (typeof document !== 'undefined') {
     glyphBitmaps.set(emoji, c);
     return c;
   }
-  function zoomSprite(level) {
-    if (!zoom.sprites) zoom.sprites = new Map();
-    let sprite = zoom.sprites.get(level);
-    if (!sprite) {
-      sprite = muralSprite(level, zoom.glyphs, zoom.kinds, zoom.cells,
-                           zoom.tone, 256, 2);
-      zoom.sprites.set(level, sprite);
+  function zoomSprite() {
+    if (!zoom.sprite) {
+      zoom.sprite = muralSprite(2, zoom.glyphs, zoom.kinds, zoom.cells,
+                                zoom.tone, 256, 2);
     }
-    return sprite;
+    return zoom.sprite;
   }
-  function drawZoomMural(ctx, ox, oy, size, level, W, alphaMul = 1) {
+  function drawZoomMural(ctx, ox, oy, size, W, alphaMul = 1) {
     const n = state.n, cell = size / n;
     const x0 = Math.max(0, Math.floor((0 - ox) / cell));
     const x1 = Math.min(n - 1, Math.floor((W - ox) / cell));
@@ -629,27 +626,18 @@ if (typeof document !== 'undefined') {
         // crossfades from a plain glyph into its sub-mural over two
         // octaves of cell size, instead of popping into pieces
         const floor = Math.max(28, W / 36);
-        let f = 0;
-        if (level > 1) {
-          const u = Math.min(1, Math.max(0, Math.log2(cell / (floor / 2)) / 2));
-          f = u * u * (3 - 2 * u);
-        }
+        const u = Math.min(1, Math.max(0, Math.log2(cell / (floor / 2)) / 2));
+        const f = u * u * (3 - 2 * u);
         if (f < 1) {
+          // leaf stamp is a mural sprite, so even the smallest tile
+          // already reads as murals-of-emoji before it resolves
           ctx.globalAlpha = alpha * (1 - f);
-          if (level >= 3) {
-            const box = cell * scale;
-            ctx.drawImage(zoomSprite(level - 1),
-                          cx - box / 2, cy - box / 2, box, box);
-          } else {
-            const box = cell * 1.16 * scale;
-            ctx.drawImage(glyphBitmap(zoom.glyphs[i]),
-                          cx - box / 2, cy - box / 2, box, box);
-          }
+          const box = cell * scale;
+          ctx.drawImage(zoomSprite(), cx - box / 2, cy - box / 2, box, box);
         }
         if (f > 0) {
           const box = cell * scale;
-          drawZoomMural(ctx, cx - box / 2, cy - box / 2, box, level - 1, W,
-                        alpha * f);
+          drawZoomMural(ctx, cx - box / 2, cy - box / 2, box, W, alpha * f);
         }
       }
     }
@@ -679,17 +667,15 @@ if (typeof document !== 'undefined') {
       ctx.drawImage(glyphBitmap(state.emoji),
                     W / 2 - gbox / 2, W / 2 - gbox / 2, gbox, gbox);
       const msize = W * (0.82 + 0.18 * f);
-      drawZoomMural(ctx, W / 2 - msize / 2, W / 2 - msize / 2, msize,
-                    Math.max(1, state.depth), W, f);
+      drawZoomMural(ctx, W / 2 - msize / 2, W / 2 - msize / 2, msize, W, f);
       ctx.globalAlpha = 1;
       zoom.raf = requestAnimationFrame(zoomFrame);
       return;
     }
-    // dive depth-1 layers before wrapping (depth 4 = 3 layers in):
-    // the wrap lands on the same mural, not back at layer one, and
-    // recursion deepens as you dive so tiles never bottom out into
-    // single-emoji pixels
-    const layers = Math.max(1, state.depth - 1);
+    // dive 3 layers before wrapping: the wrap lands on the same
+    // mural, not back at layer one, and recursion is unbounded so
+    // tiles never bottom out into single-emoji pixels
+    const layers = 3;
     const t = (((elapsed - introMs) % (period * layers)) + period * layers) %
               (period * layers) / (period * layers);
     const progress = t * layers;
@@ -707,8 +693,7 @@ if (typeof document !== 'undefined') {
     // the zoom doesn't jump the mural off-center
     const ox = (zoom.fx * W + (W / 2 - zoom.fx * W) * t) - zoom.fx * size;
     const oy = (zoom.fy * W + (W / 2 - zoom.fy * W) * t) - zoom.fy * size;
-    drawZoomMural(ctx, ox, oy, size,
-                  Math.max(1, state.depth) + Math.floor(progress), W);
+    drawZoomMural(ctx, ox, oy, size, W);
     zoom.raf = requestAnimationFrame(zoomFrame);
   }
   function refreshZoom() {
@@ -718,7 +703,7 @@ if (typeof document !== 'undefined') {
     const { kinds, tone } = classifyCells(cells, state);
     let glyphs = kinds.map(() => emoji);
     if (state.mode === 'mosaic' && palette && glyphCache.glyphs) glyphs = glyphCache.glyphs;
-    zoom.glyphs = glyphs; zoom.kinds = kinds; zoom.sprites = null;
+    zoom.glyphs = glyphs; zoom.kinds = kinds; zoom.sprite = null;
     zoom.cells = cells; zoom.tone = tone;
     // focal tile: nearest to center that is a full tile (not feature/bg),
     // so the wrap lands on an identical, unshrunk, unfaded mural
@@ -854,8 +839,7 @@ if (typeof document !== 'undefined') {
   depthSelect.value = String(state.depth);
   depthSelect.addEventListener('change', e => {
     state.depth = parseInt(e.target.value, 10);
-    if (zoom.on) setZoom(true); // restart from the single emoji
-    else scheduleRender();
+    scheduleRender();
   });
   $('bg-tile').addEventListener('change', e => { state.bgTile = e.target.value; scheduleRender(); });
   $('feature-tile').addEventListener('change', e => { state.featureTile = e.target.value; scheduleRender(); });
