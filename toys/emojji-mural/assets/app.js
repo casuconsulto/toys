@@ -140,7 +140,7 @@ if (typeof document !== 'undefined') {
   if (['detail', 'silhouette', 'mosaic'].includes(params.get('mode'))) {
     state.mode = params.get('mode');
   }
-  if (['all', 'family', 'close'].includes(params.get('pal'))) {
+  if (['all', 'family', 'close', 'similar'].includes(params.get('pal'))) {
     state.paletteSource = params.get('pal');
   }
   const pn = parseInt(params.get('n'), 10);
@@ -570,7 +570,7 @@ if (typeof document !== 'undefined') {
         const d = dist(cell, j);
         if (d <= limit) { const w = Math.exp(-(d - bestD) / (8 + variety * 70)); near.push([j, w]); total += w; }
       }
-      let pick = seededRandom(seedBase + i * 2654435761) * total;
+      let pick = seededRandom(seedBase + i * 2654435761)() * total;
       for (const [j, w] of near) { pick -= w; if (pick <= 0) return list[j].e; }
       return list[best].e;
     });
@@ -644,9 +644,8 @@ if (typeof document !== 'undefined') {
     // origin eases from the still image's exact alignment (scale 1)
     // to focal-tile-centered (scale n, the wrap point), so starting
     // the zoom doesn't jump the mural off-center
-    const ease = t * t * (3 - 2 * t);
-    const ox = (W / 2 - zoom.fx * n * W) * ease;
-    const oy = (W / 2 - zoom.fy * n * W) * ease;
+    const ox = (zoom.fx * W + (W / 2 - zoom.fx * W) * t) - zoom.fx * size;
+    const oy = (zoom.fy * W + (W / 2 - zoom.fy * W) * t) - zoom.fy * size;
     drawZoomMural(ctx, ox, oy, size, Math.max(1, state.depth), W);
     zoom.raf = requestAnimationFrame(zoomFrame);
   }
