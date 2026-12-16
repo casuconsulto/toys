@@ -481,7 +481,8 @@ if (typeof document !== 'undefined') {
     // png: same grid; depth > 1 stamps mural sprites instead of glyphs.
     // tile resolution doubles per depth level (capped) so the fractal
     // survives actually zooming into the downloaded png.
-    const tile = Math.min(64 * 2 ** (state.depth - 1), Math.floor(6144 / n));
+    let tile = Math.min(64 * 2 ** (state.depth - 1), Math.floor(6144 / n));
+    if (zoom.on) tile = Math.min(tile, Math.ceil(1280 / n)); // animation res cap
     const canvas = $('png');
     if (canvas.width !== n * tile) canvas.width = canvas.height = n * tile;
     const ctx = canvas.getContext('2d');
@@ -591,12 +592,12 @@ if (typeof document !== 'undefined') {
     if (c) return c;
     if (glyphBitmaps.size > 600) glyphBitmaps.clear();
     c = document.createElement('canvas');
-    c.width = c.height = 160;
+    c.width = c.height = 320;
     const ctx = c.getContext('2d');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `140px ${EMOJI_FONT}`;
-    ctx.fillText(emoji, 80, 86);
+    ctx.font = `280px ${EMOJI_FONT}`;
+    ctx.fillText(emoji, 160, 172);
     glyphBitmaps.set(emoji, c);
     return c;
   }
@@ -613,7 +614,7 @@ if (typeof document !== 'undefined') {
         const scale = tileScale(zoom.cells[i], zoom.tone, state);
         const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell;
         ctx.globalAlpha = cellAlpha(zoom.cells[i], zoom.tone);
-        if (level > 1 && cell > 36) {
+        if (level > 1 && cell > Math.max(28, W / 36)) {
           const box = cell * scale;
           drawZoomMural(ctx, cx - box / 2, cy - box / 2, box, level - 1, W);
         } else {
@@ -678,6 +679,7 @@ if (typeof document !== 'undefined') {
     }
     cancelAnimationFrame(zoom.raf);
     if (on) {
+      render(); // applies the animation resolution cap
       refreshZoom();
       zoom.start = performance.now();
       zoom.raf = requestAnimationFrame(zoomFrame);
