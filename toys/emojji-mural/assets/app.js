@@ -515,8 +515,10 @@ if (typeof document !== 'undefined') {
           ctx.drawImage(inner, (x + 0.5) * tile - size / 2,
                         (y + 0.5) * tile - size / 2, size, size);
         } else {
-          ctx.font = `${Math.round(tile * 1.16 * scale)}px ${EMOJI_FONT}`;
-          ctx.fillText(glyphs[i], (x + 0.5) * tile, (y + 0.54) * tile);
+          const size = tile * 1.16 * scale;
+          ctx.drawImage(glyphBitmap(glyphs[i]),
+                        (x + 0.5) * tile - size / 2,
+                        (y + 0.5) * tile - size / 2, size, size);
         }
       }
     }
@@ -543,34 +545,49 @@ if (typeof document !== 'undefined') {
 
   // typed-array mosaic matcher: same math as matchPalette, but the
   // object-per-entry version froze at high resolution + variety
+  const paletteArrays = new WeakMap();
   function matchCellsFast(cells, list, variety, seedBase, fallback) {
-    const m = list.length;
-    const pr = new Float32Array(m), pg = new Float32Array(m),
-          pb = new Float32Array(m), pc = new Float32Array(m);
-    for (let j = 0; j < m; j++) {
-      pr[j] = list[j].r; pg[j] = list[j].g; pb[j] = list[j].b; pc[j] = list[j].cov;
+    let arr = paletteArrays.get(list);
+    if (!arr) {
+      const m = list.length;
+      arr = { pr: new Float32Array(m), pg: new Float32Array(m),
+              pb: new Float32Array(m), pc: new Float32Array(m) };
+      for (let j = 0; j < m; j++) {
+        arr.pr[j] = list[j].r; arr.pg[j] = list[j].g;
+        arr.pb[j] = list[j].b; arr.pc[j] = list[j].cov;
+      }
+      paletteArrays.set(list, arr);
     }
-    const dist = (cell, j) => {
+    const { pr, pg, pb, pc } = arr;
+    const m = list.length;
+    // squared redmean + squared coverage penalty: monotonic enough
+    // for ranking, and no sqrt in the hot loop
+    const dist2 = (cell, j) => {
       const rm = (cell.r + pr[j]) / 2;
       const dr = cell.r - pr[j], dg = cell.g - pg[j], db = cell.b - pb[j];
-      return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg +
-                       (2 + (255 - rm) / 256) * db * db) +
-             Math.abs(cell.coverage - pc[j]) * 60;
+      const cov = Math.abs(cell.coverage - pc[j]) * 60;
+      return (2 + rm / 256) * dr * dr + 4 * dg * dg +
+             (2 + (255 - rm) / 256) * db * db + cov * cov;
     };
     return cells.map((cell, i) => {
-      let best = -1, bestD = Infinity;
+      let best = -1, bestD2 = Infinity;
       for (let j = 0; j < m; j++) {
-        const d = dist(cell, j);
-        if (d < bestD) { bestD = d; best = j; }
+        const d2 = dist2(cell, j);
+        if (d2 < bestD2) { bestD2 = d2; best = j; }
       }
       if (best < 0) return fallback;
       if (variety <= 0) return list[best].e;
-      const limit = bestD + variety * 110;
+      const bestD = Math.sqrt(bestD2);
+      const limit = (bestD + variety * 110) ** 2;
+      const temp = 8 + variety * 70;
       let total = 0;
       const near = [];
       for (let j = 0; j < m; j++) {
-        const d = dist(cell, j);
-        if (d <= limit) { const w = Math.exp(-(d - bestD) / (8 + variety * 70)); near.push([j, w]); total += w; }
+        const d2 = dist2(cell, j);
+        if (d2 <= limit) {
+          const w = Math.exp(-(Math.sqrt(d2) - bestD) / temp);
+          near.push([j, w]); total += w;
+        }
       }
       let pick = seededRandom(seedBase + i * 2654435761)() * total;
       for (const [j, w] of near) { pick -= w; if (pick <= 0) return list[j].e; }
