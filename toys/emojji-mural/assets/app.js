@@ -795,12 +795,10 @@ if (typeof document !== 'undefined') {
     render();
   }
   function syncIntroBtn() {
-    const btn = $('zoom-intro');
-    btn.classList.toggle('on', state.zoomIntro);
-    btn.setAttribute('aria-pressed', String(state.zoomIntro));
+    $('zoom-intro').checked = state.zoomIntro;
   }
-  $('zoom-intro').addEventListener('click', () => {
-    state.zoomIntro = !state.zoomIntro;
+  $('zoom-intro').addEventListener('change', e => {
+    state.zoomIntro = e.target.checked;
     zoom.introPlayed = false;
     syncIntroBtn();
     if (zoom.on) setZoom(true);

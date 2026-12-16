@@ -122,3 +122,8 @@ footer{color:var(--dim); font-size:.82rem; line-height:1.6; max-width:78ch; marg
 }
 .defs{color:var(--dim); font-size:.82rem; line-height:1.6; max-width:78ch; margin-top:1.2rem}
 .defs strong{color:var(--ink)}
+
+.panel-head .seg button{background:#0a0a0c; color:var(--dim)}
+.panel-head .seg button.on{background:var(--green); color:#04140a}
+.intro-check{display:flex; align-items:center; gap:.35rem; font-size:.8rem; color:var(--dim); cursor:pointer; padding:0 .2rem}
+.intro-check input{accent-color:var(--green); cursor:pointer}
