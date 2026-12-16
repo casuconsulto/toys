@@ -34,3 +34,8 @@ toy.json, registry entry from toy.json's fields via
 deploy-budget's new-project.py, born on preview
 (emojji-mural.preview.casuconsulto.click), prod when oz flips the
 switch. the toy url then redirects or tombstones.
+
+fractal png resolution doubles per depth level (capped 6144px);
+endless zoom drostes into a focal tile on the page. renders are
+cached/coalesced (sample + mosaic match + sprite) so sliders
+don't drag.

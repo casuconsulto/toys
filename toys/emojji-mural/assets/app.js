@@ -90,15 +90,17 @@ function seededRandom(seed) {
 }
 function matchPalette(cell, palette, variety, seed) {
   let best = null, bestD = Infinity;
-  const scored = variety > 0 ? [] : null;
   for (const p of palette) {
     const d = colorDistance(cell, p);
     if (d < bestD) { bestD = d; best = p; }
-    if (scored) scored.push([d, p]);
   }
   if (!best) return null;
-  if (!scored) return best.e;
-  const near = scored.filter(([d]) => d <= bestD + variety * 110);
+  if (variety <= 0) return best.e;
+  const near = [];
+  for (const p of palette) {
+    const d = colorDistance(cell, p);
+    if (d <= bestD + variety * 110) near.push([d, p]);
+  }
   if (near.length < 2) return best.e;
   const rand = seededRandom(seed);
   let total = 0;
@@ -210,6 +212,19 @@ if (typeof document !== 'undefined') {
   }
 
   let currentText = '';
+  // render caches: sampling 512x512 and mosaic matching thousands of
+  // palette entries per slider tick is what made the mouse drag.
+  // sample only when emoji/resolution change, match only when the
+  // mosaic inputs change, and coalesce bursts into one frame.
+  let sampleCache = { key: '', cells: null };
+  let glyphCache = { key: '', glyphs: null, note: '' };
+  let spriteCache = { key: '', sprite: null };
+  let renderQueued = false;
+  function scheduleRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => { renderQueued = false; render(); });
+  }
 
   function loadEmojiData() {
     if (emojiGroups) return Promise.resolve(emojiGroups);
@@ -328,15 +343,15 @@ if (typeof document !== 'undefined') {
   }
   // a mural as a sprite: level 1 is the grid of glyphs, level k is a
   // grid of level k-1 sprites — the fractal, built bottom-up once.
-  function muralSprite(level, glyphs, kinds, cells, tone) {
-    const S = 1024, n = state.n, cell = S / n;
+  function muralSprite(level, glyphs, kinds, cells, tone, S = 1024) {
+    const n = state.n, cell = S / n;
     const c = document.createElement('canvas');
     c.width = c.height = S;
     const ctx = c.getContext('2d');
-    const inner = level > 1 ? muralSprite(level - 1, glyphs, kinds, cells, tone) : null;
+    const inner = level > 1 ? muralSprite(level - 1, glyphs, kinds, cells, tone, S) : null;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (let y = 0; y < n; y++) {
+    for (let y = 0; y < n && !zoom.on; y++) {
       for (let x = 0; x < n; x++) {
         const i = y * n + x;
         if (kinds[i] === 'bg') continue;
@@ -357,7 +372,11 @@ if (typeof document !== 'undefined') {
 
   function render() {
     const { emoji, n } = state;
-    const cells = sampleCells(emoji, n);
+    const sampleKey = `${emoji}|${n}`;
+    if (sampleCache.key !== sampleKey) {
+      sampleCache = { key: sampleKey, cells: sampleCells(emoji, n) };
+    }
+    const cells = sampleCache.cells;
     const { kinds, tone } = classifyCells(cells, state);
 
     // per-cell glyphs: the target emoji, or mosaic picks by color
@@ -365,11 +384,17 @@ if (typeof document !== 'undefined') {
     let mosaicNote = '';
     if (state.mode === 'mosaic') {
       if (palette) {
-        const { list, note } = paletteSubset();
-        const seedBase = [...emoji].reduce((a, ch) => a * 31 + ch.codePointAt(0), 7);
-        glyphs = cells.map((cell, i) => kinds[i] === 'bg' ? emoji
-          : (matchPalette(cell, list, state.variety, seedBase + i * 2654435761) || emoji));
-        mosaicNote = `mosaic of ${new Set(glyphs.filter((_, i) => kinds[i] !== 'bg')).size} emoji · palette ${list.length} (${note})`;
+        const glyphKey = [emoji, n, state.variety, state.paletteSource].join('|');
+        if (glyphCache.key !== glyphKey) {
+          const { list, note } = paletteSubset();
+          const seedBase = [...emoji].reduce((a, ch) => a * 31 + ch.codePointAt(0), 7);
+          const matched = cells.map((cell, i) =>
+            matchPalette(cell, list, state.variety, seedBase + i * 2654435761) || emoji);
+          glyphCache = { key: glyphKey, glyphs: matched,
+            note: `mosaic of ${new Set(matched.filter((_, i) => kinds[i] !== 'bg')).size} emoji · palette ${list.length} (${note})` };
+        }
+        glyphs = glyphCache.glyphs;
+        mosaicNote = glyphCache.note;
       } else {
         mosaicNote = 'building emoji palette…';
         buildPalette().then(() => { if (state.mode === 'mosaic') render(); })
@@ -423,21 +448,32 @@ if (typeof document !== 'undefined') {
       ` · ${chars} chars` +
       (chars > 2000 ? ' <span class="warn">— over the 2000-char Discord limit, drop the resolution</span>' : '');
 
-    // png: same grid; depth > 1 stamps mural sprites instead of glyphs
-    const tile = 64;
+    // png: same grid; depth > 1 stamps mural sprites instead of glyphs.
+    // tile resolution doubles per depth level (capped) so the fractal
+    // survives actually zooming into the downloaded png.
+    const tile = Math.min(64 * 2 ** (state.depth - 1), Math.floor(6144 / n));
     const canvas = $('png');
-    canvas.width = canvas.height = n * tile;
+    if (canvas.width !== n * tile) canvas.width = canvas.height = n * tile;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (state.pngBg !== 'transparent') {
       ctx.fillStyle = state.pngBg === 'dark' ? '#0a0a0c' : '#f4f1ea';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-    const inner = state.depth > 1
-      ? muralSprite(state.depth - 1, glyphs, kinds, cells, tone) : null;
+    let inner = null;
+    if (state.depth > 1 && !zoom.on) {
+      const spriteKey = [emoji, n, state.mode, state.edge, state.strength,
+                         state.variety, state.paletteSource, state.depth].join('|');
+      if (spriteCache.key !== spriteKey) {
+        spriteCache = { key: spriteKey,
+          sprite: muralSprite(state.depth - 1, glyphs, kinds, cells, tone,
+                              state.depth >= 3 ? 2048 : 1024) };
+      }
+      inner = spriteCache.sprite;
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (let y = 0; y < n; y++) {
+    for (let y = 0; y < n && !zoom.on; y++) {
       for (let x = 0; x < n; x++) {
         const i = y * n + x;
         if (kinds[i] === 'bg') continue;
@@ -460,6 +496,7 @@ if (typeof document !== 'undefined') {
         ? ` · fractal depth ${state.depth} (lower resolution reads clearer)`
         : '');
 
+    if (zoom.on) refreshZoom();
     const q = new URLSearchParams({ e: emoji, n: String(n), mode: state.mode });
     if (state.depth > 1) q.set('d', String(state.depth));
     if (state.mode === 'mosaic' && state.paletteSource !== 'all') {
@@ -468,13 +505,73 @@ if (typeof document !== 'undefined') {
     history.replaceState(null, '', `${location.pathname}?${q}`);
   }
 
+  /* endless zoom: droste into a focal tile. the mural sprite's tiles
+     are murals, so scaling by exactly n (one tile fills the frame)
+     lands on the same image — wrap the scale and it zooms forever. */
+  const zoom = { on: false, raf: 0, start: 0, sprite: null, fx: 0.5, fy: 0.5 };
+  function zoomFrame(now) {
+    if (!zoom.on) return;
+    const canvas = $('png');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, n = state.n;
+    const period = 7000; // ms per recursion level
+    const t = ((now - zoom.start) % period) / period;
+    const scale = n ** t;
+    ctx.globalAlpha = 1;
+    if (state.pngBg !== 'transparent') {
+      ctx.fillStyle = state.pngBg === 'dark' ? '#0a0a0c' : '#f4f1ea';
+      ctx.fillRect(0, 0, W, W);
+    } else {
+      ctx.clearRect(0, 0, W, W);
+    }
+    const size = W * scale;
+    ctx.drawImage(zoom.sprite, W / 2 - zoom.fx * size, W / 2 - zoom.fy * size, size, size);
+    zoom.raf = requestAnimationFrame(zoomFrame);
+  }
+  function refreshZoom() {
+    if (!zoom.on) return;
+    const { emoji, n } = state;
+    const cells = sampleCache.cells || sampleCells(emoji, n);
+    const { kinds, tone } = classifyCells(cells, state);
+    let glyphs = kinds.map(() => emoji);
+    if (state.mode === 'mosaic' && palette && glyphCache.glyphs) glyphs = glyphCache.glyphs;
+    zoom.sprite = muralSprite(3, glyphs, kinds, cells, tone, 2048);
+    // focal tile: nearest to center that is a full tile (not feature/bg),
+    // so the wrap lands on an identical, unshrunk, unfaded mural
+    let best = null, bestD = Infinity;
+    kinds.forEach((kind, i) => {
+      if (kind !== 'tile') return;
+      const x = i % n, y = Math.floor(i / n);
+      const d = (x - (n - 1) / 2) ** 2 + (y - (n - 1) / 2) ** 2;
+      if (d < bestD) { bestD = d; best = [x, y]; }
+    });
+    if (best) { zoom.fx = (best[0] + 0.5) / n; zoom.fy = (best[1] + 0.5) / n; }
+  }
+  function setZoom(on) {
+    zoom.on = on;
+    for (const v of ['on', 'off']) {
+      const btn = $(`zoom-${v}`);
+      btn.classList.toggle('on', (v === 'on') === on);
+      btn.setAttribute('aria-pressed', String((v === 'on') === on));
+    }
+    cancelAnimationFrame(zoom.raf);
+    if (on) {
+      refreshZoom();
+      zoom.start = performance.now();
+      zoom.raf = requestAnimationFrame(zoomFrame);
+      $('png-meta').textContent += ' · endless zoom (download grabs the current frame)';
+    } else {
+      render();
+    }
+  }
+
   // controls
   const emojiInput = $('emoji');
   emojiInput.value = state.emoji;
   emojiInput.addEventListener('focus', () => emojiInput.select());
   emojiInput.addEventListener('input', () => {
     const g = firstGrapheme(emojiInput.value);
-    if (g) { state.emoji = g; render(); }
+    if (g) { state.emoji = g; scheduleRender(); }
   });
   emojiInput.addEventListener('blur', () => { emojiInput.value = state.emoji; });
 
@@ -510,6 +607,8 @@ if (typeof document !== 'undefined') {
     $('variety-wrap').style.opacity = mode === 'mosaic' ? '1' : '0.35';
     render();
   }
+  $('zoom-on').addEventListener('click', () => setZoom(true));
+  $('zoom-off').addEventListener('click', () => setZoom(false));
   $('mode-detail').addEventListener('click', () => setMode('detail'));
   $('mode-silhouette').addEventListener('click', () => setMode('silhouette'));
   $('mode-mosaic').addEventListener('click', () => setMode('mosaic'));
@@ -532,38 +631,38 @@ if (typeof document !== 'undefined') {
   res.addEventListener('input', () => {
     state.n = parseInt(res.value, 10);
     $('res-val').textContent = `${state.n}×${state.n}`;
-    render();
+    scheduleRender();
   });
   $('edge').addEventListener('input', e => {
     state.edge = parseInt(e.target.value, 10) / 100;
     $('edge-val').textContent = `${e.target.value}%`;
-    render();
+    scheduleRender();
   });
   $('detail').addEventListener('input', e => {
     state.strength = parseInt(e.target.value, 10) / 100;
     $('detail-val').textContent = `${e.target.value}%`;
-    render();
+    scheduleRender();
   });
   $('variety').addEventListener('input', e => {
     state.variety = parseInt(e.target.value, 10) / 100;
     $('variety-val').textContent = `${e.target.value}%`;
-    render();
+    scheduleRender();
   });
   const paletteSelect = $('palette-source');
   paletteSelect.value = state.paletteSource;
   paletteSelect.addEventListener('change', e => {
     state.paletteSource = e.target.value;
-    render();
+    scheduleRender();
   });
   const depthSelect = $('depth');
   depthSelect.value = String(state.depth);
   depthSelect.addEventListener('change', e => {
     state.depth = parseInt(e.target.value, 10);
-    render();
+    scheduleRender();
   });
-  $('bg-tile').addEventListener('change', e => { state.bgTile = e.target.value; render(); });
-  $('feature-tile').addEventListener('change', e => { state.featureTile = e.target.value; render(); });
-  $('png-bg').addEventListener('change', e => { state.pngBg = e.target.value; render(); });
+  $('bg-tile').addEventListener('change', e => { state.bgTile = e.target.value; scheduleRender(); });
+  $('feature-tile').addEventListener('change', e => { state.featureTile = e.target.value; scheduleRender(); });
+  $('png-bg').addEventListener('change', e => { state.pngBg = e.target.value; scheduleRender(); });
 
   $('copy').addEventListener('click', async e => {
     const btn = e.currentTarget;
@@ -682,7 +781,7 @@ if (typeof document !== 'undefined') {
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(render, 150);
+    resizeTimer = setTimeout(scheduleRender, 150);
   });
 
   setMode(state.mode);
