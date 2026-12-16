@@ -285,8 +285,8 @@ if (typeof document !== 'undefined') {
       c.width = c.height = 48;
       const ctx = c.getContext('2d', { willReadFrequently: true });
       const buckets = new Map();
-      for (let start = 0; start < candidates.length; start += 250) {
-        for (const cand of candidates.slice(start, start + 250)) {
+      for (let start = 0; start < candidates.length; start += 100) {
+        for (const cand of candidates.slice(start, start + 100)) {
           ctx.clearRect(0, 0, 48, 48);
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -427,8 +427,13 @@ if (typeof document !== 'undefined') {
         mosaicNote = glyphCache.note;
       } else {
         mosaicNote = 'building emoji palette…';
-        buildPalette().then(() => { if (state.mode === 'mosaic') render(); })
-                      .catch(() => { mosaicNote = 'palette failed to build'; });
+        $('hold-on').hidden = false;
+        buildPalette().then(() => {
+                        $('hold-on').hidden = true;
+                        if (state.mode === 'mosaic') render();
+                      })
+                      .catch(() => { $('hold-on').hidden = true;
+                                     mosaicNote = 'palette failed to build'; });
       }
     }
 
