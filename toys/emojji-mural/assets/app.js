@@ -651,7 +651,7 @@ if (typeof document !== 'undefined') {
     const ctx = canvas.getContext('2d');
     const W = canvas.width, n = state.n;
     const period = 7000; // ms per recursion level
-    const introMs = state.zoomIntro ? 3500 : 0;
+    const introMs = zoom.introArmed ? 3500 : 0;
     const elapsed = now - zoom.start;
     if (introMs > 0 && elapsed >= 0 && elapsed < introMs) {
       const u = Math.max(0, elapsed / introMs);
@@ -677,6 +677,7 @@ if (typeof document !== 'undefined') {
     // dive 3 layers before wrapping: the wrap lands on the same
     // mural, not back at layer one, and recursion is unbounded so
     // tiles never bottom out into single-emoji pixels
+    if (zoom.introArmed) { zoom.introArmed = false; zoom.introPlayed = true; }
     const layers = 3;
     const t = (((elapsed - introMs) % (period * layers)) + period * layers) %
               (period * layers) / (period * layers);
@@ -740,6 +741,7 @@ if (typeof document !== 'undefined') {
     }
     cancelAnimationFrame(zoom.raf);
     if (on) {
+      if (state.zoomIntro && !zoom.introPlayed) zoom.introArmed = true;
       render(); // applies the animation resolution cap
       refreshZoom();
       zoom.start = performance.now();
@@ -799,6 +801,7 @@ if (typeof document !== 'undefined') {
   }
   $('zoom-intro').addEventListener('click', () => {
     state.zoomIntro = !state.zoomIntro;
+    zoom.introPlayed = false;
     syncIntroBtn();
     if (zoom.on) setZoom(true);
     else scheduleRender();
