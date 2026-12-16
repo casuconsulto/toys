@@ -348,10 +348,14 @@ if (typeof document !== 'undefined') {
     const c = document.createElement('canvas');
     c.width = c.height = S;
     const ctx = c.getContext('2d');
-    const inner = level > 1 ? muralSprite(level - 1, glyphs, kinds, cells, tone, S) : null;
+    // inner sprite only needs ~2x its drawn cell size; recursing at
+    // full S made depth-3 sprites (and mosaic+zoom) freeze the page
+    const inner = level > 1
+      ? muralSprite(level - 1, glyphs, kinds, cells, tone,
+                    Math.max(128, Math.ceil(cell) * 2)) : null;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (let y = 0; y < n && !zoom.on; y++) {
+    for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
         const i = y * n + x;
         if (kinds[i] === 'bg') continue;
@@ -388,8 +392,7 @@ if (typeof document !== 'undefined') {
         if (glyphCache.key !== glyphKey) {
           const { list, note } = paletteSubset();
           const seedBase = [...emoji].reduce((a, ch) => a * 31 + ch.codePointAt(0), 7);
-          const matched = cells.map((cell, i) =>
-            matchPalette(cell, list, state.variety, seedBase + i * 2654435761) || emoji);
+          const matched = matchCellsFast(cells, list, state.variety, seedBase, emoji);
           glyphCache = { key: glyphKey, glyphs: matched,
             note: `mosaic of ${new Set(matched.filter((_, i) => kinds[i] !== 'bg')).size} emoji · palette ${list.length} (${note})` };
         }
@@ -467,7 +470,7 @@ if (typeof document !== 'undefined') {
       if (spriteCache.key !== spriteKey) {
         spriteCache = { key: spriteKey,
           sprite: muralSprite(state.depth - 1, glyphs, kinds, cells, tone,
-                              state.depth >= 3 ? 2048 : 1024) };
+                              tile * 2) };
       }
       inner = spriteCache.sprite;
     }
@@ -496,13 +499,53 @@ if (typeof document !== 'undefined') {
         ? ` · fractal depth ${state.depth} (lower resolution reads clearer)`
         : '');
 
-    if (zoom.on) refreshZoom();
+    if (zoom.on) {
+      clearTimeout(zoom.refreshTimer);
+      zoom.refreshTimer = setTimeout(refreshZoom, 200);
+    }
     const q = new URLSearchParams({ e: emoji, n: String(n), mode: state.mode });
     if (state.depth > 1) q.set('d', String(state.depth));
     if (state.mode === 'mosaic' && state.paletteSource !== 'all') {
       q.set('pal', state.paletteSource);
     }
     history.replaceState(null, '', `${location.pathname}?${q}`);
+  }
+
+  // typed-array mosaic matcher: same math as matchPalette, but the
+  // object-per-entry version froze at high resolution + variety
+  function matchCellsFast(cells, list, variety, seedBase, fallback) {
+    const m = list.length;
+    const pr = new Float32Array(m), pg = new Float32Array(m),
+          pb = new Float32Array(m), pc = new Float32Array(m);
+    for (let j = 0; j < m; j++) {
+      pr[j] = list[j].r; pg[j] = list[j].g; pb[j] = list[j].b; pc[j] = list[j].cov;
+    }
+    const dist = (cell, j) => {
+      const rm = (cell.r + pr[j]) / 2;
+      const dr = cell.r - pr[j], dg = cell.g - pg[j], db = cell.b - pb[j];
+      return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg +
+                       (2 + (255 - rm) / 256) * db * db) +
+             Math.abs(cell.cov - pc[j]) * 60;
+    };
+    return cells.map((cell, i) => {
+      let best = -1, bestD = Infinity;
+      for (let j = 0; j < m; j++) {
+        const d = dist(cell, j);
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      if (best < 0) return fallback;
+      if (variety <= 0) return list[best].e;
+      const limit = bestD + variety * 110;
+      let total = 0;
+      const near = [];
+      for (let j = 0; j < m; j++) {
+        const d = dist(cell, j);
+        if (d <= limit) { const w = Math.exp(-(d - bestD) / 18); near.push([j, w]); total += w; }
+      }
+      let pick = seededRandom(seedBase + i * 2654435761) * total;
+      for (const [j, w] of near) { pick -= w; if (pick <= 0) return list[j].e; }
+      return list[best].e;
+    });
   }
 
   /* endless zoom: droste into a focal tile. the mural sprite's tiles
