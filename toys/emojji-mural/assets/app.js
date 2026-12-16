@@ -629,11 +629,13 @@ if (typeof document !== 'undefined') {
         const u = Math.min(1, Math.max(0, Math.log2(cell / (floor / 2)) / 2));
         const f = u * u * (3 - 2 * u);
         if (f < 1) {
-          // leaf stamp is a mural sprite, so even the smallest tile
-          // already reads as murals-of-emoji before it resolves
+          // leaf stamp is a plain glyph: the base view reads as
+          // depth 2 (tiles are murals, recognizable), and deeper
+          // structure only resolves as you dive into it
           ctx.globalAlpha = alpha * (1 - f);
-          const box = cell * scale;
-          ctx.drawImage(zoomSprite(), cx - box / 2, cy - box / 2, box, box);
+          const box = cell * 1.16 * scale;
+          ctx.drawImage(glyphBitmap(zoom.glyphs[i]),
+                        cx - box / 2, cy - box / 2, box, box);
         }
         if (f > 0) {
           const box = cell * scale;
