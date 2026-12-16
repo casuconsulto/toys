@@ -6,7 +6,9 @@
    copy-paste text, shrunken tiles in the png. */
 
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-const BLANK = '　'; // ideographic space: emoji-width, survives paste
+const BLANK = '⠀'; // braille blank U+2800: invisible, emoji-width,
+// and chat clients (Discord especially) don't collapse or trim it —
+// a blank tile still occupies its cell when pasted
 
 function firstGrapheme(str) {
   const s = String(str || '').trim();
@@ -69,7 +71,7 @@ if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const state = {
     emoji: '🍕', mode: 'detail', n: 18, edge: 0.30, strength: 0.60,
-    bgTile: '⬛', featureTile: '⬛', pngBg: 'dark',
+    bgTile: '⬛️', featureTile: '⬛️', pngBg: 'dark',
   };
 
   // shareable state: ?e=🍕&n=18&mode=silhouette
@@ -145,7 +147,9 @@ if (typeof document !== 'undefined') {
     });
     const pre = $('mural');
     pre.textContent = currentText;
-    pre.style.fontSize = `${Math.min(30, 540 / n)}px`;
+    // fit the whole mural in the panel: no scroll box, no cut-off rows
+    const fit = Math.min(30, ((pre.clientWidth || 460) - 4) / n);
+    pre.style.fontSize = `${fit}px`;
     const chars = [...currentText].length;
     const tiles = kinds.filter(k => k === 'tile').length;
     const features = kinds.filter(k => k === 'feature').length;
@@ -272,6 +276,12 @@ if (typeof document !== 'undefined') {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }, 'image/png');
+  });
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(render, 150);
   });
 
   setMode(state.mode);

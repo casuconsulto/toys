@@ -62,7 +62,7 @@ select{
 }
 .panel-head button:hover{filter:brightness(1.12)}
 pre#mural{
-  margin:1rem 0 .4rem; line-height:1.08; letter-spacing:0; overflow:auto;
+  margin:1rem 0 .4rem; line-height:1; letter-spacing:0; overflow:hidden;
   text-align:center; min-height:6rem; user-select:all;
   font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
 }
