@@ -343,7 +343,7 @@ if (typeof document !== 'undefined') {
   }
   // a mural as a sprite: level 1 is the grid of glyphs, level k is a
   // grid of level k-1 sprites — the fractal, built bottom-up once.
-  function muralSprite(level, glyphs, kinds, cells, tone, S = 1024) {
+  function muralSprite(level, glyphs, kinds, cells, tone, S = 1024, innerScale = 2) {
     const n = state.n, cell = S / n;
     const c = document.createElement('canvas');
     c.width = c.height = S;
@@ -352,7 +352,7 @@ if (typeof document !== 'undefined') {
     // full S made depth-3 sprites (and mosaic+zoom) freeze the page
     const inner = level > 1
       ? muralSprite(level - 1, glyphs, kinds, cells, tone,
-                    Math.max(128, Math.ceil(cell) * 2)) : null;
+                    Math.max(128, Math.ceil(cell) * innerScale), innerScale) : null;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let y = 0; y < n; y++) {
@@ -579,7 +579,7 @@ if (typeof document !== 'undefined') {
     const { kinds, tone } = classifyCells(cells, state);
     let glyphs = kinds.map(() => emoji);
     if (state.mode === 'mosaic' && palette && glyphCache.glyphs) glyphs = glyphCache.glyphs;
-    zoom.sprite = muralSprite(3, glyphs, kinds, cells, tone, 2048);
+    zoom.sprite = muralSprite(3, glyphs, kinds, cells, tone, 2048, 8);
     // focal tile: nearest to center that is a full tile (not feature/bg),
     // so the wrap lands on an identical, unshrunk, unfaded mural
     let best = null, bestD = Infinity;
