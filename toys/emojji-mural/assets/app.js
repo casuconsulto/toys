@@ -505,6 +505,7 @@ if (typeof document !== 'undefined') {
     }
     const q = new URLSearchParams({ e: emoji, n: String(n), mode: state.mode });
     if (state.depth > 1) q.set('d', String(state.depth));
+    if (zoom.on) q.set('zoom', '1');
     if (state.mode === 'mosaic' && state.paletteSource !== 'all') {
       q.set('pal', state.paletteSource);
     }
@@ -828,4 +829,5 @@ if (typeof document !== 'undefined') {
   });
 
   setMode(state.mode);
+  if (params.get('zoom') === '1') setZoom(true);
 }
