@@ -601,7 +601,7 @@ if (typeof document !== 'undefined') {
     glyphBitmaps.set(emoji, c);
     return c;
   }
-  function drawZoomMural(ctx, ox, oy, size, level, W) {
+  function drawZoomMural(ctx, ox, oy, size, level, W, alphaMul = 1) {
     const n = state.n, cell = size / n;
     const x0 = Math.max(0, Math.floor((0 - ox) / cell));
     const x1 = Math.min(n - 1, Math.floor((W - ox) / cell));
@@ -613,14 +613,26 @@ if (typeof document !== 'undefined') {
         if (zoom.kinds[i] === 'bg') continue;
         const scale = tileScale(zoom.cells[i], zoom.tone, state);
         const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell;
-        ctx.globalAlpha = cellAlpha(zoom.cells[i], zoom.tone);
-        if (level > 1 && cell > Math.max(28, W / 36)) {
-          const box = cell * scale;
-          drawZoomMural(ctx, cx - box / 2, cy - box / 2, box, level - 1, W);
-        } else {
+        const alpha = cellAlpha(zoom.cells[i], zoom.tone) * alphaMul;
+        // progressive break-apart: as a tile grows past the floor it
+        // crossfades from a plain glyph into its sub-mural over two
+        // octaves of cell size, instead of popping into pieces
+        const floor = Math.max(28, W / 36);
+        let f = 0;
+        if (level > 1) {
+          const u = Math.min(1, Math.max(0, Math.log2(cell / floor) / 2));
+          f = u * u * (3 - 2 * u);
+        }
+        if (f < 1) {
+          ctx.globalAlpha = alpha * (1 - f);
           const box = cell * 1.16 * scale;
           ctx.drawImage(glyphBitmap(zoom.glyphs[i]),
                         cx - box / 2, cy - box / 2, box, box);
+        }
+        if (f > 0) {
+          const box = cell * scale;
+          drawZoomMural(ctx, cx - box / 2, cy - box / 2, box, level - 1, W,
+                        alpha * f);
         }
       }
     }
