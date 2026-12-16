@@ -2,15 +2,103 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>emojji-mural</title>
+<title>emojji mural</title>
+<meta name="description" content="one emoji in, a blown-up version of that emoji made out of that emoji out. copy-paste mural + png.">
 <!-- asset paths absolute from root (/assets/...) so the toy
      works unchanged at its toy host, its preview host, and
      its canonical host after promotion. -->
 <link rel="stylesheet" href="/assets/style.css">
 </head><body>
 <main>
-<h1>emojji-mural</h1>
-<p>a toy. poke it.</p>
+  <header>
+    <h1>emojji mural</h1>
+    <p class="sub">one emoji in. a blown-up version of that emoji, made out of that emoji, out.
+    after Nik's hand-built emoji murals — this just automates the squinting.</p>
+  </header>
+
+  <section class="controls" aria-label="controls">
+    <div class="row">
+      <label class="emoji-pick">emoji
+        <input id="emoji" type="text" value="🍕" autocomplete="off" spellcheck="false"
+               aria-label="emoji to blow up">
+      </label>
+      <div class="presets" id="presets" aria-label="presets"></div>
+    </div>
+
+    <div class="row">
+      <div class="seg" role="radiogroup" aria-label="mode">
+        <button type="button" id="mode-detail" class="on" aria-pressed="true">detail</button>
+        <button type="button" id="mode-silhouette" aria-pressed="false">silhouette</button>
+      </div>
+      <p class="hint" id="mode-hint">detail carves the features — eyes, toppings, stripes — out of the shape.
+      silhouette is the pure stamp: outline filled solid.</p>
+    </div>
+
+    <div class="row sliders">
+      <label>resolution <span id="res-val">18×18</span>
+        <input id="res" type="range" min="8" max="32" step="1" value="18">
+      </label>
+      <label>edge bite <span id="edge-val">30%</span>
+        <input id="edge" type="range" min="5" max="80" step="1" value="30">
+      </label>
+      <label id="detail-wrap">detail strength <span id="detail-val">60%</span>
+        <input id="detail" type="range" min="0" max="100" step="1" value="60">
+      </label>
+    </div>
+
+    <div class="row selects">
+      <label>background tile
+        <select id="bg-tile">
+          <option value="⬛" selected>⬛ black</option>
+          <option value="⬜">⬜ white</option>
+          <option value="　">blank</option>
+        </select>
+      </label>
+      <label>feature tile
+        <select id="feature-tile">
+          <option value="⬛" selected>⬛ black</option>
+          <option value="⬜">⬜ white</option>
+          <option value="　">blank</option>
+        </select>
+      </label>
+      <label>png background
+        <select id="png-bg">
+          <option value="dark" selected>dark</option>
+          <option value="light">light</option>
+          <option value="transparent">transparent</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="outputs">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>copy-paste mural</h2>
+        <button type="button" id="copy">copy</button>
+      </div>
+      <pre id="mural" aria-label="emoji mural text"></pre>
+      <p class="meta" id="text-meta"></p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>png</h2>
+        <button type="button" id="download">download png</button>
+      </div>
+      <canvas id="png" width="1152" height="1152" aria-label="emoji mural image"></canvas>
+      <p class="meta" id="png-meta"></p>
+    </div>
+  </section>
+
+  <footer>
+    <p>how it works: the emoji is rendered big on a hidden canvas, chopped into a grid, and each
+    cell is measured for coverage and brightness. covered cells get stamped with the emoji itself.
+    in detail mode, cells far from the emoji's dominant tone become feature tiles in the text and
+    shrink in the png, so the inside of the shape survives. rendering is your device's emoji font,
+    so the same input mural-izes a little differently on every platform. that's a feature.</p>
+  </footer>
 </main>
+<div class="pill">(under development)</div>
 <script src="/assets/app.js"></script>
 </body></html>

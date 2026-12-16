@@ -5,7 +5,15 @@ https://emojji-mural.toys.casuconsulto.click/, not a project yet.
 no repo of its own (committed to the shared toys repo),
 no registry entry, no deploy token.
 
+one emoji in, a blown-up version of that emoji made out of that
+emoji out. copy-paste text mural first (that's the point — Nik
+used to hand-build emoji murals/collages), png export second.
+detail mode carves interior features (eyes, toppings) out of the
+silhouette; silhouette mode is the pure stamp. sampling is
+coverage + brightness per grid cell off a hidden canvas, so the
+mural depends on the visitor's emoji font.
 
+born 2026-12-16 from oz + Nik talking murals.
 
 ## promotion
 
