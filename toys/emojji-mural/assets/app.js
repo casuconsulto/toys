@@ -685,8 +685,15 @@ if (typeof document !== 'undefined') {
       zoom.raf = requestAnimationFrame(zoomFrame);
       return;
     }
-    const t = (((elapsed - introMs) % period) + period) % period / period;
-    const scale = n ** t;
+    // dive depth-1 layers before wrapping (depth 4 = 3 layers in):
+    // the wrap lands on the same mural, not back at layer one, and
+    // recursion deepens as you dive so tiles never bottom out into
+    // single-emoji pixels
+    const layers = Math.max(1, state.depth - 1);
+    const t = (((elapsed - introMs) % (period * layers)) + period * layers) %
+              (period * layers) / (period * layers);
+    const progress = t * layers;
+    const scale = n ** progress;
     ctx.globalAlpha = 1;
     if (state.pngBg !== 'transparent') {
       ctx.fillStyle = state.pngBg === 'dark' ? '#0a0a0c' : '#f4f1ea';
@@ -700,7 +707,8 @@ if (typeof document !== 'undefined') {
     // the zoom doesn't jump the mural off-center
     const ox = (zoom.fx * W + (W / 2 - zoom.fx * W) * t) - zoom.fx * size;
     const oy = (zoom.fy * W + (W / 2 - zoom.fy * W) * t) - zoom.fy * size;
-    drawZoomMural(ctx, ox, oy, size, Math.max(1, state.depth), W);
+    drawZoomMural(ctx, ox, oy, size,
+                  Math.max(1, state.depth) + Math.floor(progress), W);
     zoom.raf = requestAnimationFrame(zoomFrame);
   }
   function refreshZoom() {
