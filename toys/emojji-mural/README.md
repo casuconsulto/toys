@@ -9,7 +9,13 @@ one emoji in, a blown-up version of that emoji made out of that
 emoji out. copy-paste text mural first (that's the point — Nik
 used to hand-build emoji murals/collages), png export second.
 detail mode carves interior features (eyes, toppings) out of the
-silhouette; silhouette mode is the pure stamp. sampling is
+silhouette; silhouette mode is the pure stamp; mosaic mode picks
+an emoji per cell by average color from a palette measured on the
+visitor's device (all emoji / target's family / close family,
+variety sampling among color-nearby emoji, seeded so murals are
+stable). fractal depth stamps murals as png tiles, recursively.
+the text preview mimics the png via css transforms (scale/fade
+per element) or shows literal copy tiles. sampling is
 coverage + brightness per grid cell off a hidden canvas, so the
 mural depends on the visitor's emoji font. the picker dropdown
 carries the full standard set (3,773 fully-qualified emoji,

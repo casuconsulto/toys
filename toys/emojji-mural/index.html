@@ -39,6 +39,7 @@
       <div class="seg" role="radiogroup" aria-label="mode">
         <button type="button" id="mode-detail" class="on" aria-pressed="true">detail</button>
         <button type="button" id="mode-silhouette" aria-pressed="false">silhouette</button>
+        <button type="button" id="mode-mosaic" aria-pressed="false">mosaic</button>
       </div>
       <p class="hint" id="mode-hint">detail carves the features — eyes, toppings, stripes — out of the shape.
       silhouette is the pure stamp: outline filled solid.</p>
@@ -53,6 +54,9 @@
       </label>
       <label id="detail-wrap">detail strength <span id="detail-val">60%</span>
         <input id="detail" type="range" min="0" max="100" step="1" value="60">
+      </label>
+      <label id="variety-wrap">mosaic variety <span id="variety-val">35%</span>
+        <input id="variety" type="range" min="0" max="100" step="1" value="35">
       </label>
     </div>
 
@@ -80,6 +84,21 @@
           <option value="transparent">transparent</option>
         </select>
       </label>
+      <label>mosaic palette
+        <select id="palette-source">
+          <option value="all" selected>all emoji</option>
+          <option value="family">target's family</option>
+          <option value="close">close family only</option>
+        </select>
+      </label>
+      <label>fractal depth (png)
+        <select id="depth">
+          <option value="1" selected>1 — tiles are emoji</option>
+          <option value="2">2 — tiles are murals</option>
+          <option value="3">3 — murals of murals</option>
+          <option value="4">4 — all the way down</option>
+        </select>
+      </label>
     </div>
   </section>
 
@@ -87,6 +106,10 @@
     <div class="panel">
       <div class="panel-head">
         <h2>copy-paste mural</h2>
+        <div class="seg seg-mini" role="radiogroup" aria-label="text preview style">
+          <button type="button" id="view-mimic" class="on" aria-pressed="true">mimic png</button>
+          <button type="button" id="view-copy" aria-pressed="false">copy view</button>
+        </div>
         <button type="button" id="copy">copy</button>
       </div>
       <pre id="mural" aria-label="emoji mural text"></pre>
@@ -107,8 +130,14 @@
     <p>how it works: the emoji is rendered big on a hidden canvas, chopped into a grid, and each
     cell is measured for coverage and brightness. covered cells get stamped with the emoji itself.
     in detail mode, cells far from the emoji's dominant tone become feature tiles in the text and
-    shrink in the png, so the inside of the shape survives. rendering is your device's emoji font,
-    so the same input mural-izes a little differently on every platform. that's a feature.</p>
+    shrink in the png, so the inside of the shape survives. mosaic mode instead picks an emoji
+    per cell by average color from a palette measured on your device — all emoji, just the
+    target's family, or its close family — with variety sampling among color-nearby emoji.
+    fractal depth stamps murals as tiles in the png, murals of murals. the text preview can
+    mimic the png (css transforms scale and fade each element the same way) or show the literal
+    copy tiles; copy always puts the plain mural text on the clipboard. rendering is your
+    device's emoji font, so the same input mural-izes a little differently on every platform.
+    that's a feature.</p>
   </footer>
 </main>
 <div class="pill">(under development)</div>

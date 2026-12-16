@@ -53,67 +53,138 @@ function tileScale(cell, tone, opts) {
   return 1 - shrink;
 }
 
-function muralText(kinds, n, tiles) {
+function muralText(kinds, n, tiles, glyphs) {
   const rows = [];
   for (let y = 0; y < n; y++) {
     let row = '';
-    for (let x = 0; x < n; x++) row += tiles[kinds[y * n + x]];
+    for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      row += (glyphs && kinds[i] === 'tile') ? glyphs[i] : tiles[kinds[i]];
+    }
     rows.push(row);
   }
   return rows.join('\n');
 }
 
+/* mosaic matching: pick the palette emoji whose average color is
+   nearest the cell's, with a coverage penalty so sparse glyphs don't
+   fill solid cells. variety > 0 samples among color-nearby emoji
+   instead of always taking the single nearest — seeded, so a given
+   mural is stable across re-renders instead of flickering. */
+function colorDistance(cell, p) {
+  const rm = (cell.r + p.r) / 2;
+  const dr = cell.r - p.r, dg = cell.g - p.g, db = cell.b - p.b;
+  return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg +
+                   (2 + (255 - rm) / 256) * db * db)
+       + Math.abs((cell.coverage ?? 1) - p.cov) * 60;
+}
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function matchPalette(cell, palette, variety, seed) {
+  let best = null, bestD = Infinity;
+  const scored = variety > 0 ? [] : null;
+  for (const p of palette) {
+    const d = colorDistance(cell, p);
+    if (d < bestD) { bestD = d; best = p; }
+    if (scored) scored.push([d, p]);
+  }
+  if (!best) return null;
+  if (!scored) return best.e;
+  const near = scored.filter(([d]) => d <= bestD + variety * 110);
+  if (near.length < 2) return best.e;
+  const rand = seededRandom(seed);
+  let total = 0;
+  const weights = near.map(([d]) => {
+    const w = Math.exp(-(d - bestD) / (8 + variety * 70));
+    total += w;
+    return w;
+  });
+  let roll = rand() * total;
+  for (let i = 0; i < near.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return near[i][1].e;
+  }
+  return near[near.length - 1][1].e;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { firstGrapheme, median, classifyCells, tileScale, muralText, BLANK };
+  module.exports = { firstGrapheme, median, classifyCells, tileScale, muralText, BLANK,
+                     colorDistance, matchPalette, seededRandom };
 }
 
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const state = {
     emoji: '🍕', mode: 'detail', n: 18, edge: 0.30, strength: 0.60,
-    bgTile: '⬛️', featureTile: '⬛️', pngBg: 'dark',
+    bgTile: '⬛️', featureTile: '⬛️', pngBg: 'dark', depth: 1,
+    variety: 0.35, paletteSource: 'all', textView: 'mimic',
   };
+  let emojiGroups = null;      // picker + family data, lazy-loaded
+  let emojiDataPromise = null;
+  let palette = null;          // mosaic palette, built on first use
+  let palettePromise = null;
 
-  // shareable state: ?e=🍕&n=18&mode=silhouette
+  // shareable state: ?e=🍕&n=18&mode=mosaic&d=2
   const params = new URLSearchParams(location.search);
   if (params.get('e')) state.emoji = firstGrapheme(params.get('e')) || state.emoji;
-  if (params.get('mode') === 'silhouette') state.mode = 'silhouette';
+  if (['detail', 'silhouette', 'mosaic'].includes(params.get('mode'))) {
+    state.mode = params.get('mode');
+  }
+  if (['all', 'family', 'close'].includes(params.get('pal'))) {
+    state.paletteSource = params.get('pal');
+  }
   const pn = parseInt(params.get('n'), 10);
   if (pn >= 8 && pn <= 32) state.n = pn;
+  const pd = parseInt(params.get('d'), 10);
+  if (pd >= 1 && pd <= 4) state.depth = pd;
 
   const sample = document.createElement('canvas');
   sample.width = sample.height = 512;
   const sctx = sample.getContext('2d', { willReadFrequently: true });
 
-  function sampleCells(emoji, n) {
-    const S = sample.width;
-    sctx.clearRect(0, 0, S, S);
-    sctx.textAlign = 'left';
-    sctx.textBaseline = 'alphabetic';
+  // draw an emoji fitted to its bounding box, centered in an S x S box
+  function drawEmojiFitted(ctx, emoji, S) {
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
     let size = 400;
-    sctx.font = `${size}px ${EMOJI_FONT}`;
-    const m = sctx.measureText(emoji);
+    ctx.font = `${size}px ${EMOJI_FONT}`;
+    const m = ctx.measureText(emoji);
     const w = (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0);
     const h = (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0);
     if (w > 0 && h > 0) {
       const scale = (S * 0.94) / Math.max(w, h);
       size = Math.round(size * scale);
-      sctx.font = `${size}px ${EMOJI_FONT}`;
+      ctx.font = `${size}px ${EMOJI_FONT}`;
       const x = (S - w * scale) / 2 + (m.actualBoundingBoxLeft || 0) * scale;
       const y = (S - h * scale) / 2 + (m.actualBoundingBoxAscent || 0) * scale;
-      sctx.fillText(emoji, x, y);
+      ctx.fillText(emoji, x, y);
     } else {
-      sctx.textAlign = 'center';
-      sctx.textBaseline = 'middle';
-      sctx.font = `${Math.round(S * 0.82)}px ${EMOJI_FONT}`;
-      sctx.fillText(emoji, S / 2, S / 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${Math.round(S * 0.82)}px ${EMOJI_FONT}`;
+      ctx.fillText(emoji, S / 2, S / 2);
     }
+  }
+
+  function sampleCells(emoji, n) {
+    const S = sample.width;
+    sctx.clearRect(0, 0, S, S);
+    drawEmojiFitted(sctx, emoji, S);
     const data = sctx.getImageData(0, 0, S, S).data;
     const cellPx = S / n;
     const cells = [];
     for (let cy = 0; cy < n; cy++) {
       for (let cx = 0; cx < n; cx++) {
         let alphaSum = 0, lumSum = 0, count = 0;
+        let rSum = 0, gSum = 0, bSum = 0;
         const x0 = Math.floor(cx * cellPx), x1 = Math.floor((cx + 1) * cellPx);
         const y0 = Math.floor(cy * cellPx), y1 = Math.floor((cy + 1) * cellPx);
         for (let y = y0; y < y1; y++) {
@@ -121,6 +192,7 @@ if (typeof document !== 'undefined') {
             const i = (y * S + x) * 4;
             const a = data[i + 3] / 255;
             alphaSum += a;
+            rSum += a * data[i]; gSum += a * data[i + 1]; bSum += a * data[i + 2];
             lumSum += a * (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
             count++;
           }
@@ -128,6 +200,9 @@ if (typeof document !== 'undefined') {
         cells.push({
           coverage: count ? alphaSum / count : 0,
           lum: alphaSum > 0 ? lumSum / alphaSum : 0,
+          r: alphaSum > 0 ? rSum / alphaSum : 0,
+          g: alphaSum > 0 ? gSum / alphaSum : 0,
+          b: alphaSum > 0 ? bSum / alphaSum : 0,
         });
       }
     }
@@ -136,25 +211,197 @@ if (typeof document !== 'undefined') {
 
   let currentText = '';
 
+  function loadEmojiData() {
+    if (emojiGroups) return Promise.resolve(emojiGroups);
+    if (!emojiDataPromise) {
+      emojiDataPromise = new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = '/assets/emoji-data.js';
+        el.onload = () => { emojiGroups = window.EMOJI_GROUPS || []; resolve(emojiGroups); };
+        el.onerror = reject;
+        document.head.appendChild(el);
+      });
+    }
+    return emojiDataPromise;
+  }
+  // group entries flattened across subgroups: [[emoji, name, subgroup], ...]
+  function groupEntries(group) {
+    const out = [];
+    for (const [sub, list] of group[1]) {
+      for (const [e, name] of list) out.push([e, name, sub]);
+    }
+    return out;
+  }
+  function targetFamily() {
+    if (!emojiGroups) return null;
+    for (const group of emojiGroups) {
+      for (const [e, , sub] of groupEntries(group)) {
+        if (e === state.emoji) return { group: group[0], sub };
+      }
+    }
+    return null;
+  }
+
+  /* mosaic palette: every emoji rendered once on this device, average
+     color + coverage measured, near-duplicates thinned per family.
+     cached in localStorage; the font is the visitor's own, so the
+     palette matches what they actually see. */
+  function buildPalette() {
+    if (palette) return Promise.resolve(palette);
+    if (palettePromise) return palettePromise;
+    palettePromise = (async () => {
+      try {
+        const cached = JSON.parse(localStorage.getItem('emojji-palette-v2') || 'null');
+        if (Array.isArray(cached) && cached.length > 100) {
+          palette = cached.map(([e, r, g, b, cov, group, sub]) =>
+            ({ e, r, g, b, cov, group, sub }));
+          return palette;
+        }
+      } catch { /* cache is a convenience, rebuild below */ }
+      const groups = await loadEmojiData();
+      const candidates = [];
+      for (const group of groups) {
+        if (group[0] === 'Flags') continue;
+        for (const [e, , sub] of groupEntries(group)) {
+          candidates.push({ e, group: group[0], sub });
+        }
+      }
+      const c = document.createElement('canvas');
+      c.width = c.height = 48;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      const buckets = new Map();
+      for (let start = 0; start < candidates.length; start += 250) {
+        for (const cand of candidates.slice(start, start + 250)) {
+          ctx.clearRect(0, 0, 48, 48);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `40px ${EMOJI_FONT}`;
+          ctx.fillText(cand.e, 24, 26);
+          const data = ctx.getImageData(0, 0, 48, 48).data;
+          let aSum = 0, r = 0, g = 0, b = 0, covered = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const a = data[i + 3] / 255;
+            if (a > 0.15) covered++;
+            aSum += a; r += a * data[i]; g += a * data[i + 1]; b += a * data[i + 2];
+          }
+          const cov = covered / (48 * 48);
+          if (cov < 0.22 || aSum === 0) continue;
+          const entry = { ...cand, r: r / aSum, g: g / aSum, b: b / aSum, cov };
+          const key = `${cand.group}|${entry.r >> 4},${entry.g >> 4},${entry.b >> 4}`;
+          if (!buckets.has(key)) buckets.set(key, []);
+          buckets.get(key).push(entry);
+        }
+        await new Promise(r => setTimeout(r, 0)); // keep the page alive
+      }
+      palette = [];
+      for (const list of buckets.values()) {
+        list.sort((a, b) => b.cov - a.cov);
+        palette.push(...list.slice(0, 3));
+      }
+      try {
+        localStorage.setItem('emojji-palette-v2', JSON.stringify(
+          palette.map(p => [p.e, Math.round(p.r), Math.round(p.g), Math.round(p.b),
+                            Math.round(p.cov * 100) / 100, p.group, p.sub])));
+      } catch { /* private mode etc. — palette still works this session */ }
+      return palette;
+    })();
+    return palettePromise;
+  }
+  function paletteSubset() {
+    if (state.paletteSource === 'all') return { list: palette, note: 'all emoji' };
+    const fam = targetFamily();
+    if (!fam) return { list: palette, note: 'all emoji (target not in picker data)' };
+    let list = palette.filter(p => p.group === fam.group);
+    let note = `${fam.group.toLowerCase()} family`;
+    if (state.paletteSource === 'close') {
+      const close = list.filter(p => p.sub === fam.sub);
+      if (close.length >= 8) { list = close; note = `${fam.sub} close family`; }
+      else note += ' (close family too small)';
+    }
+    return { list: list.length >= 8 ? list : palette, note };
+  }
+
+  function cellAlpha(cell, tone) {
+    return state.mode === 'detail'
+      ? Math.max(0.5, 1 - Math.abs(cell.lum - tone) * state.strength * 0.6)
+      : 1;
+  }
+  // a mural as a sprite: level 1 is the grid of glyphs, level k is a
+  // grid of level k-1 sprites — the fractal, built bottom-up once.
+  function muralSprite(level, glyphs, kinds, cells, tone) {
+    const S = 1024, n = state.n, cell = S / n;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
+    const inner = level > 1 ? muralSprite(level - 1, glyphs, kinds, cells, tone) : null;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const i = y * n + x;
+        if (kinds[i] === 'bg') continue;
+        const scale = tileScale(cells[i], tone, state);
+        ctx.globalAlpha = cellAlpha(cells[i], tone);
+        if (inner) {
+          const size = cell * 1.06 * scale;
+          ctx.drawImage(inner, (x + 0.5) * cell - size / 2,
+                        (y + 0.5) * cell - size / 2, size, size);
+        } else {
+          ctx.font = `${Math.round(cell * 1.16 * scale)}px ${EMOJI_FONT}`;
+          ctx.fillText(glyphs[i], (x + 0.5) * cell, (y + 0.54) * cell);
+        }
+      }
+    }
+    return c;
+  }
+
   function render() {
     const { emoji, n } = state;
     const cells = sampleCells(emoji, n);
     const { kinds, tone } = classifyCells(cells, state);
 
-    // text mural (the primary output)
+    // per-cell glyphs: the target emoji, or mosaic picks by color
+    let glyphs = kinds.map(() => emoji);
+    let mosaicNote = '';
+    if (state.mode === 'mosaic') {
+      if (palette) {
+        const { list, note } = paletteSubset();
+        const seedBase = [...emoji].reduce((a, ch) => a * 31 + ch.codePointAt(0), 7);
+        glyphs = cells.map((cell, i) => kinds[i] === 'bg' ? emoji
+          : (matchPalette(cell, list, state.variety, seedBase + i * 2654435761) || emoji));
+        mosaicNote = `mosaic of ${new Set(glyphs.filter((_, i) => kinds[i] !== 'bg')).size} emoji · palette ${list.length} (${note})`;
+      } else {
+        mosaicNote = 'building emoji palette…';
+        buildPalette().then(() => { if (state.mode === 'mosaic') render(); })
+                      .catch(() => { mosaicNote = 'palette failed to build'; });
+      }
+    }
+
+    // text mural (the primary output) — copy text is always plain tiles
     currentText = muralText(kinds, n, {
       bg: state.bgTile, feature: state.featureTile, tile: emoji,
-    });
+    }, state.mode === 'mosaic' ? glyphs : null);
     const pre = $('mural');
     // preview as fixed cells: a blank spacer's glyph width varies by
     // font, so bare text drifts; spans hold every tile to one column.
-    // currentText (what copy puts on the clipboard) stays plain text.
+    // mimic view additionally scales/fades each element exactly like
+    // the png does (css transform + opacity), so the text panel reads
+    // as the image panel; copy view shows the literal copied tiles.
     const tileFor = { bg: state.bgTile, feature: state.featureTile, tile: emoji };
     const frag = document.createDocumentFragment();
     kinds.forEach((kind, i) => {
       const span = document.createElement('span');
       span.className = 'tile';
-      span.textContent = tileFor[kind];
+      if (state.textView === 'mimic' && kind !== 'bg') {
+        span.textContent = glyphs[i];
+        const scale = tileScale(cells[i], tone, state);
+        if (scale !== 1) span.style.transform = `scale(${scale.toFixed(3)})`;
+        const alpha = cellAlpha(cells[i], tone);
+        if (alpha !== 1) span.style.opacity = alpha.toFixed(3);
+      } else {
+        span.textContent = (state.mode === 'mosaic' && kind === 'tile')
+          ? glyphs[i] : tileFor[kind];
+      }
       frag.appendChild(span);
       if ((i + 1) % n === 0 && i + 1 < kinds.length) {
         frag.appendChild(document.createTextNode('\n'));
@@ -169,12 +416,14 @@ if (typeof document !== 'undefined') {
     const tiles = kinds.filter(k => k === 'tile').length;
     const features = kinds.filter(k => k === 'feature').length;
     $('text-meta').innerHTML =
-      `${n}×${n} · ${tiles}× ${emoji}` +
-      (features ? ` · ${features} feature tiles` : '') +
+      (state.mode === 'mosaic'
+        ? `${n}×${n} · ${mosaicNote}`
+        : `${n}×${n} · ${tiles}× ${emoji}` +
+          (features ? ` · ${features} feature tiles` : '')) +
       ` · ${chars} chars` +
       (chars > 2000 ? ' <span class="warn">— over the 2000-char Discord limit, drop the resolution</span>' : '');
 
-    // png (same grid, tiles shrink on features instead of swapping glyph)
+    // png: same grid; depth > 1 stamps mural sprites instead of glyphs
     const tile = 64;
     const canvas = $('png');
     canvas.width = canvas.height = n * tile;
@@ -184,6 +433,8 @@ if (typeof document !== 'undefined') {
       ctx.fillStyle = state.pngBg === 'dark' ? '#0a0a0c' : '#f4f1ea';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
+    const inner = state.depth > 1
+      ? muralSprite(state.depth - 1, glyphs, kinds, cells, tone) : null;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let y = 0; y < n; y++) {
@@ -191,18 +442,29 @@ if (typeof document !== 'undefined') {
         const i = y * n + x;
         if (kinds[i] === 'bg') continue;
         const scale = tileScale(cells[i], tone, state);
-        ctx.globalAlpha = state.mode === 'detail'
-          ? Math.max(0.5, 1 - Math.abs(cells[i].lum - tone) * state.strength * 0.6)
-          : 1;
-        ctx.font = `${Math.round(tile * 1.16 * scale)}px ${EMOJI_FONT}`;
-        ctx.fillText(emoji, (x + 0.5) * tile, (y + 0.54) * tile);
+        ctx.globalAlpha = cellAlpha(cells[i], tone);
+        if (inner) {
+          const size = tile * 1.06 * scale;
+          ctx.drawImage(inner, (x + 0.5) * tile - size / 2,
+                        (y + 0.5) * tile - size / 2, size, size);
+        } else {
+          ctx.font = `${Math.round(tile * 1.16 * scale)}px ${EMOJI_FONT}`;
+          ctx.fillText(glyphs[i], (x + 0.5) * tile, (y + 0.54) * tile);
+        }
       }
     }
     ctx.globalAlpha = 1;
     $('png-meta').textContent =
-      `${canvas.width}×${canvas.height}px · ${state.mode} · ${state.pngBg} background`;
+      `${canvas.width}×${canvas.height}px · ${state.mode} · ${state.pngBg} background` +
+      (state.depth > 1
+        ? ` · fractal depth ${state.depth} (lower resolution reads clearer)`
+        : '');
 
     const q = new URLSearchParams({ e: emoji, n: String(n), mode: state.mode });
+    if (state.depth > 1) q.set('d', String(state.depth));
+    if (state.mode === 'mosaic' && state.paletteSource !== 'all') {
+      q.set('pal', state.paletteSource);
+    }
     history.replaceState(null, '', `${location.pathname}?${q}`);
   }
 
@@ -230,18 +492,39 @@ if (typeof document !== 'undefined') {
     $('presets').appendChild(b);
   }
 
+  const MODE_HINTS = {
+    detail: 'detail carves the features — eyes, toppings, stripes — out of the shape.',
+    silhouette: 'silhouette is the pure stamp: outline filled solid with the emoji itself.',
+    mosaic: 'mosaic picks an emoji per cell by color, so the mural is built from other emoji — ' +
+            'restrict the palette to the target\'s family, or sample among color-nearby emoji with variety.',
+  };
   function setMode(mode) {
     state.mode = mode;
-    for (const m of ['detail', 'silhouette']) {
+    for (const m of ['detail', 'silhouette', 'mosaic']) {
       const btn = $(`mode-${m}`);
       btn.classList.toggle('on', m === mode);
       btn.setAttribute('aria-pressed', String(m === mode));
     }
+    $('mode-hint').textContent = MODE_HINTS[mode];
     $('detail-wrap').style.opacity = mode === 'detail' ? '1' : '0.35';
+    $('variety-wrap').style.opacity = mode === 'mosaic' ? '1' : '0.35';
     render();
   }
   $('mode-detail').addEventListener('click', () => setMode('detail'));
   $('mode-silhouette').addEventListener('click', () => setMode('silhouette'));
+  $('mode-mosaic').addEventListener('click', () => setMode('mosaic'));
+
+  function setTextView(view) {
+    state.textView = view;
+    for (const v of ['mimic', 'copy']) {
+      const btn = $(`view-${v}`);
+      btn.classList.toggle('on', v === view);
+      btn.setAttribute('aria-pressed', String(v === view));
+    }
+    render();
+  }
+  $('view-mimic').addEventListener('click', () => setTextView('mimic'));
+  $('view-copy').addEventListener('click', () => setTextView('copy'));
 
   const res = $('res');
   res.value = state.n;
@@ -259,6 +542,23 @@ if (typeof document !== 'undefined') {
   $('detail').addEventListener('input', e => {
     state.strength = parseInt(e.target.value, 10) / 100;
     $('detail-val').textContent = `${e.target.value}%`;
+    render();
+  });
+  $('variety').addEventListener('input', e => {
+    state.variety = parseInt(e.target.value, 10) / 100;
+    $('variety-val').textContent = `${e.target.value}%`;
+    render();
+  });
+  const paletteSelect = $('palette-source');
+  paletteSelect.value = state.paletteSource;
+  paletteSelect.addEventListener('change', e => {
+    state.paletteSource = e.target.value;
+    render();
+  });
+  const depthSelect = $('depth');
+  depthSelect.value = String(state.depth);
+  depthSelect.addEventListener('change', e => {
+    state.depth = parseInt(e.target.value, 10);
     render();
   });
   $('bg-tile').addEventListener('change', e => { state.bgTile = e.target.value; render(); });
@@ -298,7 +598,7 @@ if (typeof document !== 'undefined') {
   const picker = $('picker'), pickerBtn = $('picker-btn');
   const pickerGrid = $('picker-grid'), pickerTabs = $('picker-tabs');
   const pickerSearch = $('picker-search'), pickerMeta = $('picker-meta');
-  let emojiGroups = null, pickerGroup = 0;
+  let pickerGroup = 0;
 
   function chooseEmoji(e) {
     state.emoji = e;
@@ -324,7 +624,8 @@ if (typeof document !== 'undefined') {
   function renderPickerGroup(i) {
     pickerGroup = i;
     [...pickerTabs.children].forEach((t, j) => t.classList.toggle('on', j === i));
-    const [name, list] = emojiGroups[i];
+    const name = emojiGroups[i][0];
+    const list = groupEntries(emojiGroups[i]);
     renderPickerGrid(list, `${name.toLowerCase()} · ${list.length} emoji — newer emoji than the picker set still work by paste`);
   }
   function buildPicker() {
@@ -344,15 +645,11 @@ if (typeof document !== 'undefined') {
     pickerBtn.setAttribute('aria-expanded', 'true');
     if (emojiGroups) { pickerSearch.focus(); return; }
     pickerMeta.textContent = 'loading emoji…';
-    const s = document.createElement('script');
-    s.src = '/assets/emoji-data.js';
-    s.onload = () => {
-      emojiGroups = window.EMOJI_GROUPS || [];
-      buildPicker();
-      pickerSearch.focus();
-    };
-    s.onerror = () => { pickerMeta.textContent = 'emoji data failed to load — paste an emoji in the box instead'; };
-    document.head.appendChild(s);
+    loadEmojiData()
+      .then(() => { buildPicker(); pickerSearch.focus(); })
+      .catch(() => {
+        pickerMeta.textContent = 'emoji data failed to load — paste an emoji in the box instead';
+      });
   }
   function closePicker() {
     picker.hidden = true;
@@ -371,8 +668,10 @@ if (typeof document !== 'undefined') {
     if (!q) { renderPickerGroup(pickerGroup); return; }
     [...pickerTabs.children].forEach(t => t.classList.remove('on'));
     const matches = [];
-    for (const [, list] of emojiGroups) {
-      for (const entry of list) if (entry[1].includes(q)) matches.push(entry);
+    for (const group of emojiGroups) {
+      for (const entry of groupEntries(group)) {
+        if (entry[1].includes(q)) matches.push(entry);
+      }
     }
     renderPickerGrid(matches.slice(0, 600),
       matches.length
