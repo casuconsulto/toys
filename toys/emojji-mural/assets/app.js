@@ -146,9 +146,24 @@ if (typeof document !== 'undefined') {
       bg: state.bgTile, feature: state.featureTile, tile: emoji,
     });
     const pre = $('mural');
-    pre.textContent = currentText;
+    // preview as fixed cells: a blank spacer's glyph width varies by
+    // font, so bare text drifts; spans hold every tile to one column.
+    // currentText (what copy puts on the clipboard) stays plain text.
+    const tileFor = { bg: state.bgTile, feature: state.featureTile, tile: emoji };
+    const frag = document.createDocumentFragment();
+    kinds.forEach((kind, i) => {
+      const span = document.createElement('span');
+      span.className = 'tile';
+      span.textContent = tileFor[kind];
+      frag.appendChild(span);
+      if ((i + 1) % n === 0 && i + 1 < kinds.length) {
+        frag.appendChild(document.createTextNode('\n'));
+      }
+    });
+    pre.textContent = '';
+    pre.appendChild(frag);
     // fit the whole mural in the panel: no scroll box, no cut-off rows
-    const fit = Math.min(30, ((pre.clientWidth || 460) - 4) / n);
+    const fit = Math.min(30, ((pre.clientWidth || 460) - 4) / (n * 1.18));
     pre.style.fontSize = `${fit}px`;
     const chars = [...currentText].length;
     const tiles = kinds.filter(k => k === 'tile').length;
@@ -276,6 +291,93 @@ if (typeof document !== 'undefined') {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }, 'image/png');
+  });
+
+  // emoji picker: full standard set, lazy-loaded data (assets/emoji-data.js,
+  // generated from unicode emoji-test.txt) so the toy itself stays light.
+  const picker = $('picker'), pickerBtn = $('picker-btn');
+  const pickerGrid = $('picker-grid'), pickerTabs = $('picker-tabs');
+  const pickerSearch = $('picker-search'), pickerMeta = $('picker-meta');
+  let emojiGroups = null, pickerGroup = 0;
+
+  function chooseEmoji(e) {
+    state.emoji = e;
+    emojiInput.value = e;
+    render();
+  }
+  function renderPickerGrid(list, note) {
+    pickerGrid.textContent = '';
+    const frag = document.createDocumentFragment();
+    for (const [emoji, name] of list) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = emoji;
+      b.title = name;
+      b.setAttribute('aria-label', name);
+      b.addEventListener('click', () => { chooseEmoji(emoji); closePicker(); });
+      frag.appendChild(b);
+    }
+    pickerGrid.appendChild(frag);
+    pickerGrid.scrollTop = 0;
+    pickerMeta.textContent = note;
+  }
+  function renderPickerGroup(i) {
+    pickerGroup = i;
+    [...pickerTabs.children].forEach((t, j) => t.classList.toggle('on', j === i));
+    const [name, list] = emojiGroups[i];
+    renderPickerGrid(list, `${name.toLowerCase()} · ${list.length} emoji — newer emoji than the picker set still work by paste`);
+  }
+  function buildPicker() {
+    pickerTabs.textContent = '';
+    emojiGroups.forEach(([name], i) => {
+      const t = document.createElement('button');
+      t.type = 'button';
+      t.textContent = name.split(' ')[0].toLowerCase();
+      t.title = name;
+      t.addEventListener('click', () => { pickerSearch.value = ''; renderPickerGroup(i); });
+      pickerTabs.appendChild(t);
+    });
+    renderPickerGroup(0);
+  }
+  function openPicker() {
+    picker.hidden = false;
+    pickerBtn.setAttribute('aria-expanded', 'true');
+    if (emojiGroups) { pickerSearch.focus(); return; }
+    pickerMeta.textContent = 'loading emoji…';
+    const s = document.createElement('script');
+    s.src = '/assets/emoji-data.js';
+    s.onload = () => {
+      emojiGroups = window.EMOJI_GROUPS || [];
+      buildPicker();
+      pickerSearch.focus();
+    };
+    s.onerror = () => { pickerMeta.textContent = 'emoji data failed to load — paste an emoji in the box instead'; };
+    document.head.appendChild(s);
+  }
+  function closePicker() {
+    picker.hidden = true;
+    pickerBtn.setAttribute('aria-expanded', 'false');
+  }
+  pickerBtn.addEventListener('click', () => (picker.hidden ? openPicker() : closePicker()));
+  document.addEventListener('click', e => {
+    if (!picker.hidden && !e.target.closest('.picker-wrap')) closePicker();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !picker.hidden) { closePicker(); pickerBtn.focus(); }
+  });
+  pickerSearch.addEventListener('input', () => {
+    if (!emojiGroups) return;
+    const q = pickerSearch.value.trim().toLowerCase();
+    if (!q) { renderPickerGroup(pickerGroup); return; }
+    [...pickerTabs.children].forEach(t => t.classList.remove('on'));
+    const matches = [];
+    for (const [, list] of emojiGroups) {
+      for (const entry of list) if (entry[1].includes(q)) matches.push(entry);
+    }
+    renderPickerGrid(matches.slice(0, 600),
+      matches.length
+        ? `${matches.length} match${matches.length === 1 ? '' : 'es'} for “${q}”${matches.length > 600 ? ' (showing first 600)' : ''}`
+        : `nothing matches “${q}”`);
   });
 
   let resizeTimer;

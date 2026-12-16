@@ -11,7 +11,13 @@ used to hand-build emoji murals/collages), png export second.
 detail mode carves interior features (eyes, toppings) out of the
 silhouette; silhouette mode is the pure stamp. sampling is
 coverage + brightness per grid cell off a hidden canvas, so the
-mural depends on the visitor's emoji font.
+mural depends on the visitor's emoji font. the picker dropdown
+carries the full standard set (3,773 fully-qualified emoji,
+unicode 15.1, generated into assets/emoji-data.js by
+tools/build-emoji-data.py, lazy-loaded on first open) with
+category tabs and name search; anything newer still works by
+paste. blank tiles are braille-blank spacers (U+2800) so they
+hold their cell when pasted into chat.
 
 born 2026-12-16 from oz + Nik talking murals.
 

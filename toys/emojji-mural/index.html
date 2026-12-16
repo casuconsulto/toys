@@ -22,6 +22,16 @@
         <input id="emoji" type="text" value="🍕" autocomplete="off" spellcheck="false"
                aria-label="emoji to blow up">
       </label>
+      <div class="picker-wrap">
+        <button type="button" id="picker-btn" aria-haspopup="dialog" aria-expanded="false">pick emoji ▾</button>
+        <div class="picker" id="picker" role="dialog" aria-label="emoji picker" hidden>
+          <input id="picker-search" type="search" placeholder="search emoji — pizza, frog, rocket…"
+                 autocomplete="off" spellcheck="false" aria-label="search emoji">
+          <div class="picker-tabs" id="picker-tabs" role="tablist" aria-label="emoji categories"></div>
+          <div class="picker-grid" id="picker-grid"></div>
+          <p class="picker-meta" id="picker-meta"></p>
+        </div>
+      </div>
       <div class="presets" id="presets" aria-label="presets"></div>
     </div>
 
@@ -52,6 +62,7 @@
           <option value="⬛️" selected>⬛️ black</option>
           <option value="⬜️">⬜️ white</option>
           <option value="⠀">blank (holds space)</option>
+          <option value="　">wide blank</option>
         </select>
       </label>
       <label>feature tile
@@ -59,6 +70,7 @@
           <option value="⬛️" selected>⬛️ black</option>
           <option value="⬜️">⬜️ white</option>
           <option value="⠀">blank (holds space)</option>
+          <option value="　">wide blank</option>
         </select>
       </label>
       <label>png background
