@@ -549,17 +549,62 @@ if (typeof document !== 'undefined') {
     });
   }
 
-  /* endless zoom: droste into a focal tile. the mural sprite's tiles
-     are murals, so scaling by exactly n (one tile fills the frame)
-     lands on the same image — wrap the scale and it zooms forever. */
-  const zoom = { on: false, raf: 0, start: 0, sprite: null, fx: 0.5, fy: 0.5 };
+  /* endless zoom: droste into a focal tile, rendered procedurally
+     every frame at native resolution (culled recursion, glyph
+     bitmap stamps) — no scaled-up sprite, so no blur-then-pop at
+     the wrap. recursion level follows the fractal depth setting:
+     depth 1 zooms into a plain emoji (wrap pop is inherent there),
+     depth 2+ wraps seamlessly mural-into-mural. */
+  const zoom = { on: false, raf: 0, start: 0, fx: 0.5, fy: 0.5,
+                 glyphs: null, kinds: null, cells: null, tone: 0,
+                 refreshTimer: 0 };
+  const glyphBitmaps = new Map();
+  function glyphBitmap(emoji) {
+    let c = glyphBitmaps.get(emoji);
+    if (c) return c;
+    if (glyphBitmaps.size > 600) glyphBitmaps.clear();
+    c = document.createElement('canvas');
+    c.width = c.height = 160;
+    const ctx = c.getContext('2d');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `140px ${EMOJI_FONT}`;
+    ctx.fillText(emoji, 80, 86);
+    glyphBitmaps.set(emoji, c);
+    return c;
+  }
+  function drawZoomMural(ctx, ox, oy, size, level, W) {
+    const n = state.n, cell = size / n;
+    const x0 = Math.max(0, Math.floor((0 - ox) / cell));
+    const x1 = Math.min(n - 1, Math.floor((W - ox) / cell));
+    const y0 = Math.max(0, Math.floor((0 - oy) / cell));
+    const y1 = Math.min(n - 1, Math.floor((W - oy) / cell));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = y * n + x;
+        if (zoom.kinds[i] === 'bg') continue;
+        const scale = tileScale(zoom.cells[i], zoom.tone, state);
+        const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell;
+        ctx.globalAlpha = cellAlpha(zoom.cells[i], zoom.tone);
+        if (level > 1 && cell > 36) {
+          const box = cell * scale;
+          drawZoomMural(ctx, cx - box / 2, cy - box / 2, box, level - 1, W);
+        } else {
+          const box = cell * 1.16 * scale;
+          ctx.drawImage(glyphBitmap(zoom.glyphs[i]),
+                        cx - box / 2, cy - box / 2, box, box);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
   function zoomFrame(now) {
-    if (!zoom.on) return;
+    if (!zoom.on || !zoom.kinds) return;
     const canvas = $('png');
     const ctx = canvas.getContext('2d');
     const W = canvas.width, n = state.n;
     const period = 7000; // ms per recursion level
-    const t = ((now - zoom.start) % period) / period;
+    const t = (((now - zoom.start) % period) + period) % period / period;
     const scale = n ** t;
     ctx.globalAlpha = 1;
     if (state.pngBg !== 'transparent') {
@@ -569,7 +614,8 @@ if (typeof document !== 'undefined') {
       ctx.clearRect(0, 0, W, W);
     }
     const size = W * scale;
-    ctx.drawImage(zoom.sprite, W / 2 - zoom.fx * size, W / 2 - zoom.fy * size, size, size);
+    drawZoomMural(ctx, W / 2 - zoom.fx * size, W / 2 - zoom.fy * size,
+                  size, Math.max(1, state.depth), W);
     zoom.raf = requestAnimationFrame(zoomFrame);
   }
   function refreshZoom() {
@@ -579,7 +625,8 @@ if (typeof document !== 'undefined') {
     const { kinds, tone } = classifyCells(cells, state);
     let glyphs = kinds.map(() => emoji);
     if (state.mode === 'mosaic' && palette && glyphCache.glyphs) glyphs = glyphCache.glyphs;
-    zoom.sprite = muralSprite(3, glyphs, kinds, cells, tone, 2048, 8);
+    zoom.glyphs = glyphs; zoom.kinds = kinds;
+    zoom.cells = cells; zoom.tone = tone;
     // focal tile: nearest to center that is a full tile (not feature/bg),
     // so the wrap lands on an identical, unshrunk, unfaded mural
     let best = null, bestD = Infinity;
