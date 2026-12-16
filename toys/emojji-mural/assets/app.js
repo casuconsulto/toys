@@ -601,6 +601,16 @@ if (typeof document !== 'undefined') {
     glyphBitmaps.set(emoji, c);
     return c;
   }
+  function zoomSprite(level) {
+    if (!zoom.sprites) zoom.sprites = new Map();
+    let sprite = zoom.sprites.get(level);
+    if (!sprite) {
+      sprite = muralSprite(level, zoom.glyphs, zoom.kinds, zoom.cells,
+                           zoom.tone, 256, 2);
+      zoom.sprites.set(level, sprite);
+    }
+    return sprite;
+  }
   function drawZoomMural(ctx, ox, oy, size, level, W, alphaMul = 1) {
     const n = state.n, cell = size / n;
     const x0 = Math.max(0, Math.floor((0 - ox) / cell));
@@ -625,9 +635,15 @@ if (typeof document !== 'undefined') {
         }
         if (f < 1) {
           ctx.globalAlpha = alpha * (1 - f);
-          const box = cell * 1.16 * scale;
-          ctx.drawImage(glyphBitmap(zoom.glyphs[i]),
-                        cx - box / 2, cy - box / 2, box, box);
+          if (level >= 3) {
+            const box = cell * scale;
+            ctx.drawImage(zoomSprite(level - 1),
+                          cx - box / 2, cy - box / 2, box, box);
+          } else {
+            const box = cell * 1.16 * scale;
+            ctx.drawImage(glyphBitmap(zoom.glyphs[i]),
+                          cx - box / 2, cy - box / 2, box, box);
+          }
         }
         if (f > 0) {
           const box = cell * scale;
@@ -693,7 +709,7 @@ if (typeof document !== 'undefined') {
     const { kinds, tone } = classifyCells(cells, state);
     let glyphs = kinds.map(() => emoji);
     if (state.mode === 'mosaic' && palette && glyphCache.glyphs) glyphs = glyphCache.glyphs;
-    zoom.glyphs = glyphs; zoom.kinds = kinds;
+    zoom.glyphs = glyphs; zoom.kinds = kinds; zoom.sprites = null;
     zoom.cells = cells; zoom.tone = tone;
     // focal tile: nearest to center that is a full tile (not feature/bg),
     // so the wrap lands on an identical, unshrunk, unfaded mural
