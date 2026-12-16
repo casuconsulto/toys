@@ -625,7 +625,7 @@ if (typeof document !== 'undefined') {
         // progressive break-apart: as a tile grows past the floor it
         // crossfades from a plain glyph into its sub-mural over two
         // octaves of cell size, instead of popping into pieces
-        const floor = Math.max(28, W / 36);
+        const floor = Math.max(28, W / 36) * (zoom.floorScale || 1);
         const u = Math.min(1, Math.max(0, Math.log2(cell / (floor / 2)) / 2));
         const f = u * u * (3 - 2 * u);
         if (f < 1) {
@@ -696,7 +696,13 @@ if (typeof document !== 'undefined') {
     // the zoom doesn't jump the mural off-center
     const ox = (zoom.fx * W + (W / 2 - zoom.fx * W) * t) - zoom.fx * size;
     const oy = (zoom.fy * W + (W / 2 - zoom.fy * W) * t) - zoom.fy * size;
+    const frameStart = performance.now();
     drawZoomMural(ctx, ox, oy, size, W);
+    // adaptive detail: if frames run long, raise the recursion floor
+    // (fewer, bigger pieces) instead of freezing; relax when fast
+    const frameMs = performance.now() - frameStart;
+    zoom.floorScale = Math.min(2.5, Math.max(1,
+      (zoom.floorScale || 1) * (frameMs > 26 ? 1.15 : frameMs < 10 ? 0.98 : 1)));
     zoom.raf = requestAnimationFrame(zoomFrame);
   }
   function refreshZoom() {
@@ -729,11 +735,20 @@ if (typeof document !== 'undefined') {
     cancelAnimationFrame(zoom.raf);
     if (on) {
       if (state.zoomIntro && !zoom.introPlayed) zoom.introArmed = true;
-      render(); // applies the animation resolution cap
-      refreshZoom();
-      zoom.start = performance.now();
-      zoom.raf = requestAnimationFrame(zoomFrame);
-      $('png-meta').textContent += ' · endless zoom (download grabs the current frame)';
+      $('hold-on').hidden = false;
+      // let the overlay paint, then do the expensive prep in one go:
+      // palette/glyph bitmaps are the freeze source if built mid-dive
+      setTimeout(() => {
+        if (!zoom.on) { $('hold-on').hidden = true; return; }
+        render(); // applies the animation resolution cap
+        refreshZoom();
+        for (const g of new Set(zoom.glyphs || [])) glyphBitmap(g);
+        zoom.floorScale = 1;
+        zoom.start = performance.now();
+        $('hold-on').hidden = true;
+        zoom.raf = requestAnimationFrame(zoomFrame);
+        $('png-meta').textContent += ' · endless zoom (download grabs the current frame)';
+      }, 30);
     } else {
       render();
     }

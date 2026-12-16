@@ -127,3 +127,10 @@ footer{color:var(--dim); font-size:.82rem; line-height:1.6; max-width:78ch; marg
 .panel-head .seg button.on{background:var(--green); color:#04140a}
 .intro-check{display:flex; align-items:center; gap:.35rem; font-size:.8rem; color:var(--dim); cursor:pointer; padding:0 .2rem}
 .intro-check input{accent-color:var(--green); cursor:pointer}
+
+.png-wrap{position:relative}
+#hold-on{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  background:rgba(10,10,12,.72); color:var(--green); font-size:1.1rem; z-index:2; border-radius:12px}
+#hold-on[hidden]{display:none}
+#hold-on .dots::after{content:''; animation:hold-dots 1.2s steps(4) infinite}
+@keyframes hold-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
