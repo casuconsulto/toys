@@ -694,6 +694,12 @@ if (typeof document !== 'undefined') {
     const ox = (zoom.fx * W + (W / 2 - zoom.fx * W) * t) - zoom.fx * size;
     const oy = (zoom.fy * W + (W / 2 - zoom.fy * W) * t) - zoom.fy * size;
     drawZoomMural(ctx, ox, oy, size, W);
+    if (zoom.snapshot && elapsed - introMs < 1200) {
+      const u = Math.max(0, (elapsed - introMs) / 1200);
+      ctx.globalAlpha = 1 - u * u * (3 - 2 * u);
+      ctx.drawImage(zoom.snapshot, 0, 0, W, W);
+      ctx.globalAlpha = 1;
+    }
     zoom.raf = requestAnimationFrame(zoomFrame);
   }
   function refreshZoom() {
@@ -717,6 +723,13 @@ if (typeof document !== 'undefined') {
     if (best) { zoom.fx = (best[0] + 0.5) / n; zoom.fy = (best[1] + 0.5) / n; }
   }
   function setZoom(on) {
+    if (on && !zoom.on) {
+      const src = $('png');
+      const snap = document.createElement('canvas');
+      snap.width = snap.height = Math.min(src.width, 1280);
+      snap.getContext('2d').drawImage(src, 0, 0, snap.width, snap.height);
+      zoom.snapshot = snap;
+    }
     zoom.on = on;
     for (const v of ['on', 'off']) {
       const btn = $(`zoom-${v}`);
