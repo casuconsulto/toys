@@ -620,7 +620,7 @@ if (typeof document !== 'undefined') {
         const floor = Math.max(28, W / 36);
         let f = 0;
         if (level > 1) {
-          const u = Math.min(1, Math.max(0, Math.log2(cell / floor) / 2));
+          const u = Math.min(1, Math.max(0, Math.log2(cell / (floor / 2)) / 2));
           f = u * u * (3 - 2 * u);
         }
         if (f < 1) {
@@ -644,7 +644,31 @@ if (typeof document !== 'undefined') {
     const ctx = canvas.getContext('2d');
     const W = canvas.width, n = state.n;
     const period = 7000; // ms per recursion level
-    const t = (((now - zoom.start) % period) + period) % period / period;
+    const introMs = 3500;
+    const elapsed = now - zoom.start;
+    if (elapsed < introMs) {
+      const u = Math.max(0, elapsed / introMs);
+      const f = u * u * (3 - 2 * u);
+      ctx.globalAlpha = 1;
+      if (state.pngBg !== 'transparent') {
+        ctx.fillStyle = state.pngBg === 'dark' ? '#0a0a0c' : '#f4f1ea';
+        ctx.fillRect(0, 0, W, W);
+      } else {
+        ctx.clearRect(0, 0, W, W);
+      }
+      // the single emoji, dissolving as the mural breaks out of it
+      ctx.globalAlpha = 1 - f;
+      const gbox = W * (1.16 - 0.16 * f);
+      ctx.drawImage(glyphBitmap(state.emoji),
+                    W / 2 - gbox / 2, W / 2 - gbox / 2, gbox, gbox);
+      const msize = W * (0.82 + 0.18 * f);
+      drawZoomMural(ctx, W / 2 - msize / 2, W / 2 - msize / 2, msize,
+                    Math.max(1, state.depth), W, f);
+      ctx.globalAlpha = 1;
+      zoom.raf = requestAnimationFrame(zoomFrame);
+      return;
+    }
+    const t = (((elapsed - introMs) % period) + period) % period / period;
     const scale = n ** t;
     ctx.globalAlpha = 1;
     if (state.pngBg !== 'transparent') {
@@ -794,7 +818,8 @@ if (typeof document !== 'undefined') {
   depthSelect.value = String(state.depth);
   depthSelect.addEventListener('change', e => {
     state.depth = parseInt(e.target.value, 10);
-    scheduleRender();
+    if (zoom.on) setZoom(true); // restart from the single emoji
+    else scheduleRender();
   });
   $('bg-tile').addEventListener('change', e => { state.bgTile = e.target.value; scheduleRender(); });
   $('feature-tile').addEventListener('change', e => { state.featureTile = e.target.value; scheduleRender(); });
