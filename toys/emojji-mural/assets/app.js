@@ -127,7 +127,7 @@ if (typeof document !== 'undefined') {
   const state = {
     emoji: '🍕', mode: 'detail', n: 18, edge: 0.30, strength: 0.60,
     bgTile: '⬛️', featureTile: '⬛️', pngBg: 'dark', depth: 1,
-    variety: 0.35, paletteSource: 'all', textView: 'mimic',
+    variety: 0.35, paletteSource: 'all', textView: 'mimic', zoomIntro: false,
   };
   let emojiGroups = null;      // picker + family data, lazy-loaded
   let emojiDataPromise = null;
@@ -534,6 +534,7 @@ if (typeof document !== 'undefined') {
     const q = new URLSearchParams({ e: emoji, n: String(n), mode: state.mode });
     if (state.depth > 1) q.set('d', String(state.depth));
     if (zoom.on) q.set('zoom', '1');
+    if (state.zoomIntro) q.set('intro', '1');
     if (state.mode === 'mosaic' && state.paletteSource !== 'all') {
       q.set('pal', state.paletteSource);
     }
@@ -660,7 +661,7 @@ if (typeof document !== 'undefined') {
     const ctx = canvas.getContext('2d');
     const W = canvas.width, n = state.n;
     const period = 7000; // ms per recursion level
-    const introMs = 3500;
+    const introMs = state.zoomIntro ? 3500 : 0;
     const elapsed = now - zoom.start;
     if (elapsed < introMs) {
       const u = Math.max(0, elapsed / introMs);
@@ -783,6 +784,17 @@ if (typeof document !== 'undefined') {
     $('variety-wrap').style.opacity = mode === 'mosaic' ? '1' : '0.35';
     render();
   }
+  function syncIntroBtn() {
+    const btn = $('zoom-intro');
+    btn.classList.toggle('on', state.zoomIntro);
+    btn.setAttribute('aria-pressed', String(state.zoomIntro));
+  }
+  $('zoom-intro').addEventListener('click', () => {
+    state.zoomIntro = !state.zoomIntro;
+    syncIntroBtn();
+    if (zoom.on) setZoom(true);
+    else scheduleRender();
+  });
   $('zoom-on').addEventListener('click', () => setZoom(true));
   $('zoom-off').addEventListener('click', () => setZoom(false));
   $('mode-detail').addEventListener('click', () => setMode('detail'));
@@ -962,5 +974,7 @@ if (typeof document !== 'undefined') {
   });
 
   setMode(state.mode);
+  state.zoomIntro = params.get('intro') === '1';
+  syncIntroBtn();
   if (params.get('zoom') === '1') setZoom(true);
 }
