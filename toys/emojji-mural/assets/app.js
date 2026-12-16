@@ -641,8 +641,13 @@ if (typeof document !== 'undefined') {
       ctx.clearRect(0, 0, W, W);
     }
     const size = W * scale;
-    drawZoomMural(ctx, W / 2 - zoom.fx * size, W / 2 - zoom.fy * size,
-                  size, Math.max(1, state.depth), W);
+    // origin eases from the still image's exact alignment (scale 1)
+    // to focal-tile-centered (scale n, the wrap point), so starting
+    // the zoom doesn't jump the mural off-center
+    const ease = t * t * (3 - 2 * t);
+    const ox = (W / 2 - zoom.fx * n * W) * ease;
+    const oy = (W / 2 - zoom.fy * n * W) * ease;
+    drawZoomMural(ctx, ox, oy, size, Math.max(1, state.depth), W);
     zoom.raf = requestAnimationFrame(zoomFrame);
   }
   function refreshZoom() {
