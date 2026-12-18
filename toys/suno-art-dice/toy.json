@@ -1,0 +1,24 @@
+{
+  "toy_version": 1,
+  "status": "toy",
+  "label": "suno-art-dice",
+  "title": "suno-art-dice",
+  "description": "",
+  "created": "2026-12-18",
+  "canonical_host": "suno-art-dice.casuconsulto.click",
+  "preview_label": "suno-art-dice",
+  "preview_host": "suno-art-dice.preview.casuconsulto.click",
+  "source_dir": null,
+  "deploy_set": [
+    "index.html",
+    "assets"
+  ],
+  "preview_set": [
+    "index.html",
+    "assets"
+  ],
+  "verify_urls": [
+    "https://suno-art-dice.casuconsulto.click/"
+  ],
+  "notes": "born as a toy at suno-art-dice.toys.casuconsulto.click; fill in source_dir/vercel_project at promotion"
+}

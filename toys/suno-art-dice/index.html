@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>suno art dice</title><link rel="stylesheet" href="/assets/style.css"></head>
+<body><header><h1>suno art dice 🎲</h1><p id="counts">loading dataset…</p>
+<p class="sub">mash lanes, lock what you love, reroll the rest. style prompt stays under 1000 chars, genre first, sound not artist names.</p></header>
+<main>
+<section class="panel"><h2>roll</h2>
+<label>template <select id="template"></select></label>
+<label>unhinged <input type="range" id="unhinged" min="0" max="3" value="1"> <span id="unhingedLabel"></span></label>
+<button id="roll">🎲 roll all unlocked</button>
+<button id="tonight">tonight's lanes</button>
+<div id="slots"></div></section>
+<section class="panel"><h2>style prompt <span id="charcount"></span></h2>
+<textarea id="prompt" rows="6"></textarea>
+<div class="row"><button id="copy">copy prompt</button><button id="fav">★ favorite</button><button id="lyricsBtn">copy lyrics skeleton</button></div>
+<p class="hint">metatags like [Chorus] belong in the lyrics box, not style. skeleton puts structure slots there.</p>
+<textarea id="lyrics" rows="5" readonly></textarea></section>
+<section class="panel"><h2>your templates</h2>
+<input id="tplName" placeholder="template name">
+<div id="tplSlots"></div>
+<button id="addSlot">+ slot</button><button id="saveTpl">save template</button>
+<ul id="customList"></ul></section>
+<section class="panel"><h2>history / favorites</h2><ul id="history"></ul></section>
+<section class="panel"><h2>dataset browser</h2>
+<input id="search" placeholder="search every tag…"><select id="searchCat"></select>
+<p id="searchCount"></p><div id="results"></div></section>
+<section class="panel"><h2>prompting notes</h2><ul class="notes">
+<li>style field: ~1000 chars max. front-load genre; first descriptors weigh most.</li>
+<li>8–15 descriptors is the sweet spot; 2–4 named instruments beat a shopping list.</li>
+<li>layer it: genre/era → instruments → vocal → production → mood/tempo.</li>
+<li>describe the sound, never artist names — suno blocks them.</li>
+<li>contradictions (intimate + stadium, dry + cavernous) muddy results unless that's the bit. sometimes that's the bit.</li>
+<li>[Verse] [Chorus] [Whispered] etc go in lyrics, own line, stackable.</li>
+<li>generate 2–3 takes per prompt before judging it.</li></ul></section>
+</main><footer>dataset: every noise at once genre list + curated world/micro genres + suno tag vocabularies. not literally every genre on earth — yet.</footer>
+<script src="/assets/app.js"></script></body></html>

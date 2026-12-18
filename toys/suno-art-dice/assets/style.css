@@ -1,0 +1,16 @@
+*{box-sizing:border-box}body{margin:0;background:#0a0a0f;color:#e8e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:16px;max-width:980px;margin:auto}
+h1{color:#39ff88;text-shadow:2px 2px #ff2e88}h2{color:#00e5ff;font-size:1rem;text-transform:lowercase}
+.panel{border:1px solid #333;background:#12121c;padding:14px;margin:14px 0;border-radius:8px}
+button{background:#1c1c2c;color:#39ff88;border:1px solid #39ff88;padding:8px 12px;margin:4px;border-radius:6px;cursor:pointer;font:inherit}
+button:hover{background:#39ff88;color:#000}select,input,textarea{background:#0a0a0f;color:#e8e8f0;border:1px solid #444;padding:8px;border-radius:6px;font:inherit;width:100%;margin:4px 0}
+label{display:block;margin:6px 0}.sub,.hint,footer{color:#999;font-size:.85rem}
+#slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:12px}
+.slot{border:1px solid #ff2e88;padding:10px;border-radius:8px;background:#160a14}
+.slot .cat{color:#ff2e88;font-size:.75rem;text-transform:uppercase;letter-spacing:.1em}
+.slot .val{font-size:1.05rem;margin:8px 0;min-height:2.4em}
+.slot.locked{border-color:#39ff88;background:#0a160f}
+.row{display:flex;flex-wrap:wrap}.notes li{margin:6px 0}
+#results{columns:3;font-size:.85rem}#results div{break-inside:avoid;padding:2px 0;cursor:pointer}
+#results div:hover{color:#39ff88}ul{padding-left:18px}li{margin:6px 0;word-break:break-word}
+.tplslot{display:flex;gap:6px}.tplslot select{flex:1}
+
