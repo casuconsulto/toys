@@ -4,6 +4,10 @@ art dice for suno: mash genre lanes, aesthetics, instruments, vocals,
 production, mood, rhythm, era, structure metatags, and wildcards into a
 style prompt under 1000 chars. lock slots, reroll slots, build your own
 templates (localStorage), history + favorites, full dataset browser.
+theatrical slot-machine roll: fullscreen wheels, randomized rates/
+finish order, locks hold, tap/esc to skip, values flip back into
+their slots then scroll to the style prompt. 🎰 slot mode checkbox
+next to roll makes the normal roll button theatrical (persisted).
 
 dataset: every noise at once genre list (glenn mcdonald, 6,280 genres)
 merged with curated world/micro genres (circus/vaudeville/cabaret lanes
