@@ -3,6 +3,16 @@
 <body><header><h1>suno art dice 🎲</h1><p id="counts">loading dataset…</p>
 <p class="sub">mash lanes, lock what you love, reroll the rest. style prompt stays under 1000 chars, genre first, sound not artist names.</p></header>
 <main>
+<section class="panel" id="mashPanel"><h2>mash two genres 🎲🎲</h2>
+<div id="mashSlots"></div>
+<div class="row"><button id="mashRoll">🎲 roll both</button><button id="mashCopy">copy mashup</button><button id="mashExpand">expand ↓</button></div>
+<textarea id="mashPrompt" rows="3" readonly></textarea></section>
+<section class="panel"><h2>expand (suno prose form)</h2>
+<p class="hint">turns the current tags into the structured prose description suno itself outputs after generation — genre constituents, instruments, vocal, production, mood, arc. local expansion always works; harness expansion routes through the 343 harness (needs your session token, stored only in this browser).</p>
+<div class="row"><button id="expandLocal">expand locally</button><button id="expandHarness">expand via 343 harness</button><button id="expandCopy">copy expanded</button></div>
+<input id="harnessToken" type="password" placeholder="harness session token (optional, local only)" autocomplete="off">
+<p class="hint" id="expandStatus"></p>
+<textarea id="expanded" rows="7"></textarea><p class="hint" id="expandedCount"></p></section>
 <section class="panel"><h2>roll</h2>
 <label>template <select id="template"></select></label>
 <label>unhinged <input type="range" id="unhinged" min="0" max="3" value="1"> <span id="unhingedLabel"></span></label>

@@ -60,7 +60,7 @@ function refreshTemplates(){
  $("customList").innerHTML=custom.map((c,i)=>`<li>${c.name}: ${c.cats.join(' × ')} <button data-d="${i}">delete</button></li>`).join('');
  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{custom.splice(+b.dataset.d,1);localStorage.setItem('dice-templates',JSON.stringify(custom));refreshTemplates();});
 }
-fetch('/assets/data.json').then(r=>r.json()).then(d=>{
+fetch('assets/data.json').then(r=>r.json()).then(d=>{
  DATA=d;
  $("counts").textContent=Object.entries(d).map(([k,v])=>`${k} ${v.length.toLocaleString()}`).join(' · ')+` · total ${Object.values(d).reduce((a,v)=>a+v.length,0).toLocaleString()} tags`;
  refreshTemplates(); setTemplate(TEMPLATES["genre mashup (2 lanes)"]); renderHistory();
@@ -94,3 +94,67 @@ function doSearch(){
  $("results").innerHTML=out.slice(0,300).map(([c,v])=>`<div title="${c}">${v} <span style="color:#666">${c}</span></div>`).join('');
 }
 $("search").oninput=doSearch;$("searchCat").onchange=doSearch;
+
+// ---- mash two genres ----
+let mash=[{value:'',locked:false},{value:'',locked:false}];
+function renderMash(){
+ $("mashSlots").innerHTML=mash.map((s,i)=>`<div class="slot ${s.locked?'locked':''}"><div class="cat">genre ${i+1}</div><div class="val">${s.value}</div>
+ <button data-mr="${i}">🎲 reroll</button><button data-ml="${i}">${s.locked?'🔓 unlock':'🔒 lock'}</button></div>`).join('');
+ document.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{let s=mash[+b.dataset.mr];s.locked=false;s.value=pick(DATA.genre);renderMash();});
+ document.querySelectorAll('[data-ml]').forEach(b=>b.onclick=()=>{let s=mash[+b.dataset.ml];s.locked=!s.locked;renderMash();});
+ $("mashPrompt").value=mash[0].value&&mash[1].value?`${mash[0].value} meets ${mash[1].value}, ${mash[0].value} foundation with ${mash[1].value} instrumentation and energy`:'';
+}
+function rollMash(){mash.forEach(s=>{if(!s.locked)s.value=pick(DATA.genre);});renderMash();}
+$("mashRoll").onclick=rollMash;
+$("mashCopy").onclick=()=>{navigator.clipboard.writeText($("mashPrompt").value);$("mashCopy").textContent='copied ✓';setTimeout(()=>$("mashCopy").textContent='copy mashup',1200);};
+$("mashExpand").onclick=()=>{expandLocal([{cat:'genre',value:mash[0].value},{cat:'genre',value:mash[1].value}]);document.getElementById('expanded').scrollIntoView({behavior:'smooth'});};
+
+// ---- expansion: suno-output prose form ----
+function byCat(list){let m={};list.forEach(s=>{(m[s.cat]=m[s.cat]||[]).push(s.value);});return m;}
+function expandLocal(list){
+ list=list||slots; let m=byCat(list.filter(s=>s.value));
+ let g=m.genre||[], parts=[];
+ if(g.length>1)parts.push(`A ${g[0]} track fused with ${g.slice(1).join(' and ')}, where ${g[0]} forms the foundation and ${g[1]} supplies the instrumentation, energy, and attitude.`);
+ else if(g.length)parts.push(`A ${g[0]} track${m.era?' with a '+m.era[0]+' character':''}.`);
+ if(m.aesthetic)parts.push(`The aesthetic is ${m.aesthetic.join(', ')}.`);
+ if(m.instrument)parts.push(`Instrumentation centers on ${m.instrument.join(' and ')}, each given a distinct role rather than competing for the same space.`);
+ if(m.harmony)parts.push(`Harmonically it leans on ${m.harmony.join(', ')}.`);
+ if(m.rhythm)parts.push(`The rhythm is ${m.rhythm.join(', ')}, driving the track's momentum.`);
+ if(m.vocal)parts.push(`Vocals are ${m.vocal.join(', ')}, sitting clearly on top of the arrangement.`);
+ if(m.production)parts.push(`Production is ${m.production.join(', ')}, with the mix emphasizing texture and contrast between sections.`);
+ if(m.mood)parts.push(`The overall mood is ${m.mood.join(', ')}.`);
+ if(m.arc)parts.push(`The song arc: ${m.arc.join('; ')}.`);
+ else parts.push(`The arrangement builds from a restrained opening into a fuller, wider chorus, strips back for the bridge, and returns bigger for the final chorus.`);
+ if(m.wildcard)parts.push(`Wildcard element: ${m.wildcard.join(', ')}.`);
+ let t=parts.join(' ');
+ if(t.length>980)t=t.slice(0,980).replace(/\s[^ ]*$/,'');
+ $("expanded").value=t; $("expandedCount").textContent=`(${t.length}/1000) local expansion`;
+ $("expandStatus").textContent='';
+ return t;
+}
+$("expandLocal").onclick=()=>expandLocal();
+$("expandCopy").onclick=()=>{navigator.clipboard.writeText($("expanded").value);$("expandCopy").textContent='copied ✓';setTimeout(()=>$("expandCopy").textContent='copy expanded',1200);};
+$("harnessToken").value=localStorage.getItem('dice-harness-token')||'';
+$("harnessToken").onchange=e=>localStorage.setItem('dice-harness-token',e.target.value.trim());
+const EXPAND_SYS=`You expand music style tags into the structured prose style description that Suno itself outputs after generation (the old magic-wand enhance form). Rules: one paragraph, under 950 characters. Open with the genre fusion and which genre is the foundation vs which supplies instrumentation/energy. Then, in order: aesthetic, instrumentation with distinct roles, harmony, rhythm/tempo, vocal character and delivery, production/mix texture, mood, and song arc (restrained opening, wider chorus, stripped bridge, bigger final chorus unless tags say otherwise). Describe constituent parts and hearable sound, never artist names. Dense and technical, not singable, no quotes, no preamble — output only the description.`;
+$("expandHarness").onclick=async()=>{
+ let token=$("harnessToken").value.trim();
+ if(!token){$("expandStatus").textContent='paste a harness session token first — or use local expansion.';return;}
+ $("expandStatus").textContent='asking 343 harness…';
+ try{
+  let r=await fetch('https://api.casuconsulto.click/harness/v1/chat/completions',{method:'POST',
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+   body:JSON.stringify({model:'auto',max_tokens:600,messages:[{role:'system',content:EXPAND_SYS},{role:'user',content:'tags: '+$("prompt").value}]})});
+  let j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(r.status+' '+(j.error&&j.error.message||'harness error'));
+  let t=j.choices[0].message.content.trim();
+  if(t.length>980)t=t.slice(0,980).replace(/\s[^ ]*$/,'');
+  $("expanded").value=t;$("expandedCount").textContent=`(${t.length}/1000) via 343 harness`;
+  $("expandStatus").textContent='';
+ }catch(e){
+  $("expandStatus").textContent='harness unreachable from browser ('+e.message+') — likely cors: api route sends no access-control headers yet. local expansion below instead.';
+  expandLocal();
+ }
+};
+// init mash once data loads
+let _iv=setInterval(()=>{if(DATA.genre){clearInterval(_iv);rollMash();}},100);
