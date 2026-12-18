@@ -63,7 +63,7 @@ function refreshTemplates(){
  $("customList").innerHTML=custom.map((c,i)=>`<li>${c.name}: ${c.cats.join(' × ')} <button data-d="${i}">delete</button></li>`).join('');
  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{custom.splice(+b.dataset.d,1);localStorage.setItem('dice-templates',JSON.stringify(custom));refreshTemplates();});
 }
-fetch('assets/data.json?v=20261218-0050').then(r=>r.json()).then(d=>{
+fetch('assets/data.json?v=20261218-0745').then(r=>r.json()).then(d=>{
  DATA=d;
  $("counts").textContent=Object.entries(d).map(([k,v])=>`${k} ${v.length.toLocaleString()}`).join(' · ')+` · total ${Object.values(d).reduce((a,v)=>a+v.length,0).toLocaleString()} tags`;
  refreshTemplates(); setTemplate(TEMPLATES["mash two genres"]); renderHistory();
@@ -188,11 +188,13 @@ $("expandHarness").onclick=async()=>{
  }
 };
 
-// ---- slot mode: in place ----
-// checkbox persists; when on, normal roll cycles each slot's
-// value in its normal place on the normal page background —
-// plain readable words, no stage. randomized rate/duration per
-// slot per roll, finish order shuffles. locked slots hold.
+// ---- slot mode: sentence stage ----
+// checkbox persists; when on, normal roll stages the template
+// as a sentence of plain words on the plain page background —
+// no cards, no panels, nothing behind the words. every spot
+// cycles through options in place, randomized rate/duration
+// per spot per roll, finish order shuffles. locked spots hold
+// still. then a beat, fade back, scroll to the style prompt.
 if($("slotMode")){$("slotMode").checked=localStorage.getItem('dice-slot-mode')==='1';
 $("slotMode").onchange=e=>localStorage.setItem('dice-slot-mode',e.target.checked?'1':'0');}
 let slotBusy=false, slotSkipFn=null, audioCtx=null;
@@ -211,6 +213,24 @@ function beep(freq,dur,type,vol,when){
   o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+dur+0.02);
  }catch(e){}
 }
+// connector word(s) before a spot, by category; repeats of a
+// category already seen get a plain "and".
+const CONNECT={genre:'meets',era:'from',aesthetic:'dressed in',
+ instrument:'with',vocal:'sung as',production:'produced',
+ mood:'feeling',rhythm:'moving',harmony:'harmonized',
+ arc:'arcing',structure:'structured',exclude:'without',
+ wildcard:'plus'};
+function sentenceTokens(){
+ let seen={},tokens=[];
+ slots.forEach((s,i)=>{
+  if(i>0)tokens.push({text:(s.cat==='genre'&&seen.genre===1)?'meets'
+   :seen[s.cat]?'and':(CONNECT[s.cat]||'and')});
+  seen[s.cat]=(seen[s.cat]||0)+1;
+  tokens.push({slot:i});
+ });
+ tokens.push({text:'.',tight:true});
+ return tokens;
+}
 window.slotRoll=function(){
  if(slotBusy||!slots.length||!DATA.genre)return;
  let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -222,14 +242,44 @@ window.slotRoll=function(){
   $("prompt").closest('.panel').scrollIntoView({behavior:'auto',block:'start'});
   return;
  }
+ let stage=$("sentenceStage"),sentence=$("sentence");
+ if(!stage||!sentence){ // stale cached html: plain roll, never break
+  slots.forEach((s,i)=>s.value=finals[i]);
+  renderSlots();buildPrompt();saveHistory(false);return;
+ }
  slotBusy=true;
- let slotEls=[...document.querySelectorAll('#slots .slot')];
- let valEls=slotEls.map(el=>el.querySelector('.val'));
+ // pre-sample each spot's cycle so its width can be set once —
+ // layout holds still while the words spin.
+ let cycles=slots.map((s,i)=>s.locked?[finals[i]]:
+  Array.from({length:28},()=>pick(DATA[s.cat])));
+ sentence.innerHTML='';
+ let spotEls=slots.map(()=>null);
+ let toks=sentenceTokens();
+ toks.forEach((tok,ti)=>{
+  if(tok.slot===undefined){
+   let sp=document.createElement('span');
+   sp.className='conn';sp.textContent=tok.text;
+   sentence.appendChild(sp);
+   if(!tok.tight)sentence.appendChild(document.createTextNode(' '));
+  }else{
+   let i=tok.slot,el=document.createElement('span');
+   el.className='spot'+(slots[i].locked?' locked':' spinning');
+   el.textContent=slots[i].locked?finals[i]:cycles[i][0];
+   let widest=Math.max(...cycles[i].map(v=>v.length),finals[i].length);
+   el.style.minWidth=Math.min(widest,26)+'ch';
+   sentence.appendChild(el);
+   if(ti<toks.length-2)sentence.appendChild(document.createTextNode(' '));
+   spotEls[i]=el;
+  }
+ });
+ stage.hidden=false;
+ requestAnimationFrame(()=>stage.classList.add('show'));
  let landed=0,total=slots.length,timers=[],done=false;
  function land(i){
-  if(slotEls[i].dataset.landed)return;slotEls[i].dataset.landed='1';
-  slotEls[i].classList.remove('spinning');slotEls[i].classList.add('landed');
-  valEls[i].textContent=finals[i];
+  let el=spotEls[i];
+  if(el.dataset.landed)return;el.dataset.landed='1';
+  el.classList.remove('spinning');el.classList.add('landed');
+  el.textContent=finals[i];
   landed++;
   beep(slots[i].locked?220:320+landed*40,0.12,'sine',0.04);
   if(navigator.vibrate)navigator.vibrate(slots[i].locked?10:25);
@@ -239,32 +289,36 @@ window.slotRoll=function(){
   if(done)return;done=true;
   timers.forEach(clearTimeout);
   document.removeEventListener('click',skip,true);
-  slotSkipFn=null;slotBusy=false;
+  slotSkipFn=null;
   slots.forEach((s,i)=>s.value=finals[i]);
   renderSlots();buildPrompt();saveHistory(false);
   [523,659,784].forEach((f,i)=>beep(f,0.18,'triangle',0.04,i*0.08));
-  setTimeout(()=>$("prompt").closest('.panel').scrollIntoView({behavior:'smooth',block:'start'}),350);
+  // hold the finished sentence a beat, fade back to the page
+  timers.push(setTimeout(()=>{
+   stage.classList.remove('show');
+   timers.push(setTimeout(()=>{
+    stage.hidden=true;slotBusy=false;
+    $("prompt").closest('.panel').scrollIntoView({behavior:'smooth',block:'start'});
+   },420));
+  },900));
  }
  function skip(){slots.forEach((s,i)=>land(i));}
  slotSkipFn=skip;
  // attach after the roll click that started this has settled
- setTimeout(()=>{if(slotBusy)document.addEventListener('click',skip,true);},50);
+ setTimeout(()=>{if(slotBusy&&!done)document.addEventListener('click',skip,true);},50);
  slots.forEach((s,i)=>{
-  delete slotEls[i].dataset.landed;
-  slotEls[i].classList.remove('landed');
   if(s.locked){timers.push(setTimeout(()=>land(i),200+Math.random()*300));return;}
-  slotEls[i].classList.add('spinning');
   let spread=[900,1600,2400,3400][u],base=[1100,1100,1000,900][u];
   let dur=base+Math.random()*spread;
   let delay=Math.random()*(100+u*90);
-  let start=performance.now()+delay;
+  let start=performance.now()+delay,n=0;
   function cycle(){
-   if(done||slotEls[i].dataset.landed)return;
+   if(done||spotEls[i].dataset.landed)return;
    let now=performance.now();
-   if(now<start){timers.push(setTimeout(cycle,delay));return;}
+   if(now<start){timers.push(setTimeout(cycle,Math.max(10,start-now)));return;}
    let t=(now-start)/dur;
    if(t>=1){land(i);return;}
-   valEls[i].textContent=pick(DATA[s.cat]);
+   spotEls[i].textContent=cycles[i][n++%cycles[i].length];
    beep(700+Math.random()*300,0.02,'sine',0.008);
    // interval eases out: fast cycling, slowing into the land
    let gap=45+Math.pow(t,2.2)*260;
