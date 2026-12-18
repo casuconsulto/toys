@@ -63,7 +63,7 @@ function refreshTemplates(){
  $("customList").innerHTML=custom.map((c,i)=>`<li>${c.name}: ${c.cats.join(' × ')} <button data-d="${i}">delete</button></li>`).join('');
  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{custom.splice(+b.dataset.d,1);localStorage.setItem('dice-templates',JSON.stringify(custom));refreshTemplates();});
 }
-fetch('assets/data.json').then(r=>r.json()).then(d=>{
+fetch('assets/data.json?v=20261218-0045').then(r=>r.json()).then(d=>{
  DATA=d;
  $("counts").textContent=Object.entries(d).map(([k,v])=>`${k} ${v.length.toLocaleString()}`).join(' · ')+` · total ${Object.values(d).reduce((a,v)=>a+v.length,0).toLocaleString()} tags`;
  refreshTemplates(); setTemplate(TEMPLATES["mash two genres"]); renderHistory();
@@ -75,7 +75,7 @@ $("template").onchange=e=>{
  if(TEMPLATES[n]) setTemplate(TEMPLATES[n]);
  else {let c=custom.find(x=>x.name+' (yours)'===n); if(c) setTemplate(c.cats);}
 };
-$("roll").onclick=()=>{if($("slotMode").checked&&window.theatricalRoll){theatricalRoll();return;}slots.forEach(rollSlot);renderSlots();buildPrompt();saveHistory(false);};
+$("roll").onclick=()=>{if($("slotMode")&&$("slotMode").checked&&window.theatricalRoll){theatricalRoll();return;}slots.forEach(rollSlot);renderSlots();buildPrompt();saveHistory(false);};
 $("tonight").onclick=()=>setTemplate(TEMPLATES["circus / vaudeville"],true);
 $("unhinged").oninput=buildPrompt;
 $("copy").onclick=()=>{navigator.clipboard.writeText($("prompt").value);$("copy").textContent='copied ✓';setTimeout(()=>$("copy").textContent='copy prompt',1200);};
@@ -192,13 +192,13 @@ $("expandHarness").onclick=async()=>{
 // slot mode checkbox persists; when on, the normal roll button
 // goes theatrical. locked slots hold. every wheel gets its own
 // randomized duration/rate each roll, so finish order shuffles.
-$("slotMode").checked=localStorage.getItem('dice-slot-mode')==='1';
-$("slotMode").onchange=e=>localStorage.setItem('dice-slot-mode',e.target.checked?'1':'0');
+if($("slotMode")){$("slotMode").checked=localStorage.getItem('dice-slot-mode')==='1';
+$("slotMode").onchange=e=>localStorage.setItem('dice-slot-mode',e.target.checked?'1':'0');}
 let stageBusy=false, stageSkipFn=null, audioCtx=null;
 let soundOn=localStorage.getItem('dice-stage-sound')!=='0';
-function renderSoundBtn(){$("stageSound").textContent=soundOn?'🔊':'🔇';}
+function renderSoundBtn(){if($("stageSound"))$("stageSound").textContent=soundOn?'🔊':'🔇';}
 renderSoundBtn();
-$("stageSound").onclick=e=>{e.stopPropagation();soundOn=!soundOn;localStorage.setItem('dice-stage-sound',soundOn?'1':'0');renderSoundBtn();};
+if($("stageSound"))$("stageSound").onclick=e=>{e.stopPropagation();soundOn=!soundOn;localStorage.setItem('dice-stage-sound',soundOn?'1':'0');renderSoundBtn();};
 function beep(freq,dur,type,vol,when){
  if(!soundOn)return;
  try{
@@ -372,9 +372,9 @@ window.theatricalRoll=function(){
   anim.onfinish=()=>land(i,wheel,strip.lastChild);
  });
 };
-$("theatrical").onclick=()=>theatricalRoll();
-$("stageSkip").onclick=e=>{e.stopPropagation();if(stageSkipFn)stageSkipFn();};
-$("stage").addEventListener('click',()=>{if(stageSkipFn)stageSkipFn();});
+if($("theatrical"))$("theatrical").onclick=()=>theatricalRoll();
+if($("stageSkip"))$("stageSkip").onclick=e=>{e.stopPropagation();if(stageSkipFn)stageSkipFn();};
+if($("stage"))$("stage").addEventListener('click',()=>{if(stageSkipFn)stageSkipFn();});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&stageBusy&&stageSkipFn)stageSkipFn();
 });
