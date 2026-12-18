@@ -134,25 +134,67 @@ function expandLocal(list){
 }
 $("expandLocal").onclick=()=>expandLocal();
 $("expandCopy").onclick=()=>{navigator.clipboard.writeText($("expanded").value);$("expandCopy").textContent='copied ✓';setTimeout(()=>$("expandCopy").textContent='copy expanded',1200);};
-$("harnessToken").value=localStorage.getItem('dice-harness-token')||'';
-$("harnessToken").onchange=e=>localStorage.setItem('dice-harness-token',e.target.value.trim());
+// ---- harness login: passcode -> session token (24h) ----
+// no paste-token needed: POST /harness/auth on the api host mints
+// the same session the hardchats cookie carries, returned in the
+// body because that cookie (host-only, Path=/api/bouncer) can
+// never reach /harness from this origin. paste-token stays as an
+// advanced fallback in the collapsed details.
+const HARNESS='https://api.casuconsulto.click/harness';
+function harnessToken(){
+ let exp=+localStorage.getItem('dice-harness-exp')||0;
+ if(exp&&exp<Date.now()){localStorage.removeItem('dice-harness-token');localStorage.removeItem('dice-harness-exp');}
+ return localStorage.getItem('dice-harness-token')||'';
+}
+function renderLogin(){
+ let t=harnessToken(),exp=+localStorage.getItem('dice-harness-exp')||0;
+ $("loginStatus").textContent=t
+  ?'logged in'+(exp?' until '+new Date(exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')+' — harness expansion ready.'
+  :'not logged in — harness expansion needs your passcode once (24h session).';
+ $("loginPasscode").hidden=!!t;$("loginBtn").hidden=!!t;$("logoutBtn").hidden=!t;
+}
+async function harnessLogin(){
+ let pc=$("loginPasscode").value;
+ if(!pc){$("loginStatus").textContent='type your passcode first.';$("loginPasscode").focus();return false;}
+ $("loginBtn").disabled=true;$("loginStatus").textContent='logging in…';
+ try{
+  let r=await fetch(HARNESS+'/auth',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({passcode:pc})});
+  let j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.token)throw new Error(r.status===401?'wrong passcode':(j.error&&j.error.message||r.status));
+  localStorage.setItem('dice-harness-token',j.token);
+  localStorage.setItem('dice-harness-exp',String(j.exp||''));
+  $("loginPasscode").value='';renderLogin();
+  return true;
+ }catch(e){
+  $("loginStatus").textContent='login failed: '+e.message+'. local expansion still works.';
+  return false;
+ }finally{$("loginBtn").disabled=false;}
+}
+$("loginBtn").onclick=harnessLogin;
+$("loginPasscode").onkeydown=e=>{if(e.key==='Enter')harnessLogin();};
+$("logoutBtn").onclick=()=>{localStorage.removeItem('dice-harness-token');localStorage.removeItem('dice-harness-exp');$("harnessToken").value='';renderLogin();};
+$("harnessToken").value=harnessToken();
+$("harnessToken").onchange=e=>{localStorage.setItem('dice-harness-token',e.target.value.trim());localStorage.removeItem('dice-harness-exp');renderLogin();};
+renderLogin();
 const EXPAND_SYS=`You expand music style tags into the structured prose style description that Suno itself outputs after generation (the old magic-wand enhance form). Rules: one paragraph, under 950 characters. Open with the genre fusion and which genre is the foundation vs which supplies instrumentation/energy. Then, in order: aesthetic, instrumentation with distinct roles, harmony, rhythm/tempo, vocal character and delivery, production/mix texture, mood, and song arc (restrained opening, wider chorus, stripped bridge, bigger final chorus unless tags say otherwise). Describe constituent parts and hearable sound, never artist names. Dense and technical, not singable, no quotes, no preamble — output only the description.`;
 $("expandHarness").onclick=async()=>{
- let token=$("harnessToken").value.trim();
- if(!token){$("expandStatus").textContent='paste a harness session token first — or use local expansion.';return;}
+ let token=harnessToken();
+ if(!token){$("expandStatus").textContent='log in with your passcode above first — or use local expansion.';$("loginPasscode").focus();return;}
  $("expandStatus").textContent='asking 343 harness…';
  try{
-  let r=await fetch('https://api.casuconsulto.click/harness/v1/chat/completions',{method:'POST',
+  let r=await fetch(HARNESS+'/v1/chat/completions',{method:'POST',
    headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
    body:JSON.stringify({model:'auto',max_tokens:600,messages:[{role:'system',content:EXPAND_SYS},{role:'user',content:'tags: '+$("prompt").value}]})});
   let j=await r.json().catch(()=>({}));
+  if(r.status===401){localStorage.removeItem('dice-harness-token');localStorage.removeItem('dice-harness-exp');renderLogin();$("expandStatus").textContent='session expired — log in again above. local expansion below instead.';$("loginPasscode").focus();expandLocal();return;}
   if(!r.ok)throw new Error(r.status+' '+(j.error&&j.error.message||'harness error'));
   let t=j.choices[0].message.content.trim();
   if(t.length>980)t=t.slice(0,980).replace(/\s[^ ]*$/,'');
   $("expanded").value=t;$("expandedCount").textContent=`(${t.length}/1000) via 343 harness`;
   $("expandStatus").textContent='';
  }catch(e){
-  $("expandStatus").textContent='harness unreachable from browser ('+e.message+') — likely cors: api route sends no access-control headers yet. local expansion below instead.';
+  $("expandStatus").textContent='harness unreachable from browser ('+e.message+'). local expansion below instead.';
   expandLocal();
  }
 };

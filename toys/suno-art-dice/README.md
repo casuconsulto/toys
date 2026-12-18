@@ -14,4 +14,7 @@ status: toy, live at https://suno-art-dice.toys.casuconsulto.click/
 (also https://ozmos343.github.io/suno-art-dice/). toys copy uses
 absolute /assets/ paths + noindex; this repo keeps relative paths for
 the github pages subpath.
+harness expansion: log in in the toy with the passcode (POST
+api.casuconsulto.click/harness/auth, 24h session in localStorage);
+paste-token is an advanced fallback only.
 rebuild data: `python3 tools/build_data.py`
