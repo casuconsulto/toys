@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
-<title>suno art dice</title><link rel="stylesheet" href="assets/style.css?v=20261218-0045"></head>
+<title>suno art dice</title><link rel="stylesheet" href="assets/style.css?v=20261218-0050"></head>
 <body><header><h1>suno art dice 🎲</h1><p id="counts">loading dataset…</p>
 <p class="sub">mash lanes, lock what you love, reroll the rest. style prompt stays under 1000 chars, genre first, sound not artist names.</p></header>
 <main>
@@ -8,7 +8,7 @@
 <label>unhinged <input type="range" id="unhinged" min="0" max="3" value="1"> <span id="unhingedLabel"></span></label>
 <button id="roll">🎲 roll all unlocked</button>
 <label class="slotmode"><input type="checkbox" id="slotMode"> 🎰 slot mode</label>
-<button id="theatrical">🎰 theatrical roll</button>
+<button id="soundToggle" title="slot sounds on/off" aria-label="slot sounds on/off">🔊</button>
 <button id="tonight">tonight's lanes</button>
 <div id="slots"></div></section>
 <section class="panel"><h2>style prompt <span id="charcount"></span></h2>
@@ -43,10 +43,4 @@
 <li>[Verse] [Chorus] [Whispered] etc go in lyrics, own line, stackable.</li>
 <li>generate 2–3 takes per prompt before judging it.</li></ul></section>
 </main><footer>dataset: every noise at once genre list + curated world/micro genres + suno tag vocabularies. not literally every genre on earth — yet.</footer>
-<div id="stage" hidden role="dialog" aria-label="theatrical roll">
-<div class="stage-head"><div id="stageTitle">🎰 rolling…</div>
-<div class="stage-tools"><button id="stageSound" title="sound on/off">🔊</button><button id="stageSkip">skip ⏭</button></div></div>
-<div id="wheels"></div>
-<p class="stage-hint">tap anywhere to skip · locked slots hold</p>
-<div id="stageFx"></div></div>
-<script src="assets/app.js?v=20261218-0045"></script></body></html>
+<script src="assets/app.js?v=20261218-0050"></script></body></html>

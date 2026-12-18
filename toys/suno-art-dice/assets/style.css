@@ -15,41 +15,12 @@ label{display:block;margin:6px 0}.sub,.hint,footer{color:#999;font-size:.85rem}
 .tplslot{display:flex;gap:6px}.tplslot select{flex:1}
 
 
-/* ---- theatrical roll ---- */
-#theatrical{border-color:#ff2e88;color:#ff8fbf}
-#theatrical:hover{background:#ff2e88;color:#000}
-#stage{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 30%,#1d0a24 0%,#07070d 70%);overflow-y:auto;padding:18px 14px 40px;opacity:0;transition:opacity .45s ease}
-#stage.on{opacity:1}
-#stage::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.25) 3px 4px);mix-blend-mode:multiply}
-#stage.leaving{background:transparent;pointer-events:none}
-#stage.leaving .stage-head,#stage.leaving #wheels,#stage.leaving .stage-hint{opacity:0;transition:opacity .5s ease}
-.stage-head{display:flex;justify-content:space-between;align-items:center;max-width:980px;margin:6px auto 18px;position:relative;z-index:2}
-#stageTitle{color:#39ff88;font-size:1.3rem;text-shadow:2px 2px #ff2e88,-1px -1px #00e5ff;letter-spacing:.04em}
-.stage-tools button{padding:6px 10px}
-#wheels{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;max-width:980px;margin:auto;position:relative;z-index:2}
-#wheels.many{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
-.wheel{border:2px solid #ff2e88;border-radius:12px;background:#12060f;padding:8px;box-shadow:0 0 18px rgba(255,46,136,.35),inset 0 0 24px rgba(0,0,0,.7);position:relative}
-.wheel .cat{color:#00e5ff;font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;text-align:center;margin-bottom:6px}
-.wheel .win{height:168px;overflow:hidden;position:relative;border-radius:8px;background:#0a0a12;
- -webkit-mask-image:linear-gradient(180deg,transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(180deg,transparent,#000 28%,#000 72%,transparent)}
-#wheels.many .win{height:132px}
-.wheel .win::after{content:"";position:absolute;left:0;right:0;top:50%;height:56px;transform:translateY(-50%);border-top:1px solid rgba(57,255,136,.7);border-bottom:1px solid rgba(57,255,136,.7);background:rgba(57,255,136,.06);pointer-events:none}
-#wheels.many .win::after{height:44px}
-.strip{will-change:transform}
-.strip .item{height:56px;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px 8px;font-size:1rem;line-height:1.15;color:#cfcfe0;word-break:break-word}
-#wheels.many .strip .item{height:44px;font-size:.88rem}
-.wheel.spinning .strip{filter:blur(1.2px)}
-.wheel.landed{border-color:#39ff88;box-shadow:0 0 26px rgba(57,255,136,.65),inset 0 0 18px rgba(57,255,136,.15)}
-.wheel.landed .item.final{color:#39ff88;text-shadow:0 0 12px rgba(57,255,136,.8);font-weight:bold}
-.wheel.locked{border-color:#39ff88;box-shadow:0 0 12px rgba(57,255,136,.3)}
-.wheel.locked .item.final{color:#39ff88}
-.wheel .locktag{text-align:center;color:#39ff88;font-size:.72rem;margin-top:6px;letter-spacing:.1em}
-.stage-hint{text-align:center;color:#777;font-size:.8rem;margin-top:20px;position:relative;z-index:2}
-#stageFx{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
-.particle{position:absolute;width:7px;height:7px;pointer-events:none}
-.flyclone{position:fixed;z-index:60;color:#39ff88;font-weight:bold;text-shadow:0 0 12px rgba(57,255,136,.8);pointer-events:none;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;word-break:break-word}
-@keyframes stageShake{0%,100%{transform:translate(0,0)}25%{transform:translate(2px,-1px)}50%{transform:translate(-2px,1px)}75%{transform:translate(1px,2px)}}
-#stage.shake #wheels{animation:stageShake .18s linear 2}
-@media (prefers-reduced-motion:reduce){#stage{transition:none}}
-.slotmode{display:inline-flex;align-items:center;gap:6px;margin:4px;cursor:pointer;color:#ff8fbf}
-.slotmode input{width:auto;margin:0;accent-color:#ff2e88;transform:scale(1.3)}
+/* ---- slot mode: in place, normal words on normal page ---- */
+.slotmode{display:inline-flex;align-items:center;gap:6px;margin:4px;cursor:pointer;color:#e8e8f0}
+.slotmode input{width:auto;margin:0;accent-color:#39ff88;transform:scale(1.3)}
+#soundToggle{border-color:#444;color:#e8e8f0;padding:4px 8px}
+.slot.spinning{border-color:#666}
+.slot.spinning .val{color:#b8b8c8}
+.slot.landed{border-color:#39ff88}
+.slot.landed .val{color:#fff;font-weight:bold}
+@media (prefers-reduced-motion:reduce){.slot .val{transition:none}}

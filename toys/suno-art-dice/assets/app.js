@@ -63,7 +63,7 @@ function refreshTemplates(){
  $("customList").innerHTML=custom.map((c,i)=>`<li>${c.name}: ${c.cats.join(' × ')} <button data-d="${i}">delete</button></li>`).join('');
  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{custom.splice(+b.dataset.d,1);localStorage.setItem('dice-templates',JSON.stringify(custom));refreshTemplates();});
 }
-fetch('assets/data.json?v=20261218-0045').then(r=>r.json()).then(d=>{
+fetch('assets/data.json?v=20261218-0050').then(r=>r.json()).then(d=>{
  DATA=d;
  $("counts").textContent=Object.entries(d).map(([k,v])=>`${k} ${v.length.toLocaleString()}`).join(' · ')+` · total ${Object.values(d).reduce((a,v)=>a+v.length,0).toLocaleString()} tags`;
  refreshTemplates(); setTemplate(TEMPLATES["mash two genres"]); renderHistory();
@@ -75,7 +75,7 @@ $("template").onchange=e=>{
  if(TEMPLATES[n]) setTemplate(TEMPLATES[n]);
  else {let c=custom.find(x=>x.name+' (yours)'===n); if(c) setTemplate(c.cats);}
 };
-$("roll").onclick=()=>{if($("slotMode")&&$("slotMode").checked&&window.theatricalRoll){theatricalRoll();return;}slots.forEach(rollSlot);renderSlots();buildPrompt();saveHistory(false);};
+$("roll").onclick=()=>{if($("slotMode")&&$("slotMode").checked&&window.slotRoll){slotRoll();return;}slots.forEach(rollSlot);renderSlots();buildPrompt();saveHistory(false);};
 $("tonight").onclick=()=>setTemplate(TEMPLATES["circus / vaudeville"],true);
 $("unhinged").oninput=buildPrompt;
 $("copy").onclick=()=>{navigator.clipboard.writeText($("prompt").value);$("copy").textContent='copied ✓';setTimeout(()=>$("copy").textContent='copy prompt',1200);};
@@ -188,193 +188,91 @@ $("expandHarness").onclick=async()=>{
  }
 };
 
-// ---- theatrical roll: slot-machine stage ----
-// slot mode checkbox persists; when on, the normal roll button
-// goes theatrical. locked slots hold. every wheel gets its own
-// randomized duration/rate each roll, so finish order shuffles.
+// ---- slot mode: in place ----
+// checkbox persists; when on, normal roll cycles each slot's
+// value in its normal place on the normal page background —
+// plain readable words, no stage. randomized rate/duration per
+// slot per roll, finish order shuffles. locked slots hold.
 if($("slotMode")){$("slotMode").checked=localStorage.getItem('dice-slot-mode')==='1';
 $("slotMode").onchange=e=>localStorage.setItem('dice-slot-mode',e.target.checked?'1':'0');}
-let stageBusy=false, stageSkipFn=null, audioCtx=null;
+let slotBusy=false, slotSkipFn=null, audioCtx=null;
 let soundOn=localStorage.getItem('dice-stage-sound')!=='0';
-function renderSoundBtn(){if($("stageSound"))$("stageSound").textContent=soundOn?'🔊':'🔇';}
+function renderSoundBtn(){if($("soundToggle"))$("soundToggle").textContent=soundOn?'🔊':'🔇';}
 renderSoundBtn();
-if($("stageSound"))$("stageSound").onclick=e=>{e.stopPropagation();soundOn=!soundOn;localStorage.setItem('dice-stage-sound',soundOn?'1':'0');renderSoundBtn();};
+if($("soundToggle"))$("soundToggle").onclick=()=>{soundOn=!soundOn;localStorage.setItem('dice-stage-sound',soundOn?'1':'0');renderSoundBtn();};
 function beep(freq,dur,type,vol,when){
  if(!soundOn)return;
  try{
   audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
   if(audioCtx.state==='suspended')audioCtx.resume();
   let t=audioCtx.currentTime+(when||0),o=audioCtx.createOscillator(),g=audioCtx.createGain();
-  o.type=type||'square';o.frequency.value=freq;
-  g.gain.setValueAtTime(vol||0.04,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.type=type||'sine';o.frequency.value=freq;
+  g.gain.setValueAtTime(vol||0.03,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+dur+0.02);
  }catch(e){}
 }
-const NEON=['#39ff88','#ff2e88','#00e5ff','#ffe600','#b388ff'];
-function burst(x,y,n,spread){
- let fx=$("stageFx");
- for(let i=0;i<n;i++){
-  let p=document.createElement('div');p.className='particle';
-  p.style.background=pick(NEON);p.style.left=x+'px';p.style.top=y+'px';
-  if(Math.random()<0.4)p.style.borderRadius='50%';
-  fx.appendChild(p);
-  let a=Math.random()*Math.PI*2,d=(spread||90)*(0.3+Math.random());
-  p.animate([
-   {transform:'translate(0,0) rotate(0deg)',opacity:1},
-   {transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+70}px) rotate(${Math.random()*540-270}deg)`,opacity:0}
-  ],{duration:650+Math.random()*650,easing:'cubic-bezier(.17,.84,.44,1)'}).onfinish=()=>p.remove();
- }
-}
-function confettiRain(){
- for(let i=0;i<70;i++){
-  let p=document.createElement('div');p.className='particle';
-  p.style.background=pick(NEON);p.style.left=(Math.random()*100)+'vw';p.style.top='-12px';
-  p.style.width=(4+Math.random()*7)+'px';p.style.height=(8+Math.random()*10)+'px';
-  $("stageFx").appendChild(p);
-  p.animate([
-   {transform:'translate(0,0) rotate(0deg)',opacity:1},
-   {transform:`translate(${Math.random()*160-80}px,${innerHeight+40}px) rotate(${Math.random()*900-450}deg)`,opacity:0.9}
-  ],{duration:1400+Math.random()*1600,delay:Math.random()*350,easing:'cubic-bezier(.3,.6,.6,1)'}).onfinish=()=>p.remove();
- }
-}
-window.theatricalRoll=function(){
- if(stageBusy||!slots.length||!DATA.genre)return;
- stageBusy=true;
+window.slotRoll=function(){
+ if(slotBusy||!slots.length||!DATA.genre)return;
  let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let u=+$("unhinged").value;
- // decide finals first; page slots update on exit so the flip
- // lands on fresh values
  let finals=slots.map(s=>s.locked?s.value:pick(DATA[s.cat]));
- let stage=$("stage"),wheelsEl=$("wheels");
- wheelsEl.innerHTML='';wheelsEl.className=slots.length>6?'many':'';
- $("stageTitle").textContent='🎰 '+($("template").value||'rolling')+'…';
- stage.hidden=false;stage.classList.remove('leaving','shake');
- document.body.style.overflow='hidden';
- requestAnimationFrame(()=>stage.classList.add('on'));
- let itemH=slots.length>6?44:56;
- let landed=0,total=slots.length,skipped=false,anims=[],timers=[];
- let wheelEls=[];
- function land(i,wheel,finalItem){
-  if(wheel.dataset.landed)return;wheel.dataset.landed='1';
-  wheel.classList.remove('spinning');wheel.classList.add('landed');
-  landed++;
-  let r=finalItem.getBoundingClientRect();
-  burst(r.left+r.width/2,r.top+r.height/2,slots[i].locked?6:16,110);
-  beep(slots[i].locked?220:180+landed*60,0.14,'square',0.05);
-  beep(90,0.18,'sine',0.09);
-  if(navigator.vibrate)navigator.vibrate(slots[i].locked?15:35);
-  if(u>=2&&!reduced){stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake');}
-  if(landed>=total)allLanded();
- }
- function allLanded(){
-  $("stageTitle").textContent='🎰 landed.';
-  if(!reduced)confettiRain();
-  [523,659,784,1047].forEach((f,i)=>beep(f,0.22,'triangle',0.06,i*0.09));
-  if(navigator.vibrate)navigator.vibrate([40,60,40]);
-  timers.push(setTimeout(exitStage,reduced?500:1100));
- }
- function exitStage(){
-  timers.forEach(clearTimeout);
-  // capture wheel finals before page re-renders
-  let starts=wheelEls.map(w=>{
-   let f=w.querySelector('.item.final'),r=f.getBoundingClientRect();
-   return {x:r.left,y:r.top,w:r.width,h:r.height,text:f.textContent};
-  });
+ if(reduced){
   slots.forEach((s,i)=>s.value=finals[i]);
   renderSlots();buildPrompt();saveHistory(false);
-  // page fades back; clones fly to their slot homes (FLIP)
-  stage.classList.add('leaving');
-  document.body.style.overflow='';
-  $("slots").scrollIntoView({behavior:'auto',block:'center'});
-  let targets=[...document.querySelectorAll('#slots .slot .val')];
-  let flyMs=reduced?0:750;
-  starts.forEach((st,i)=>{
-   if(!targets[i])return;
-   let tr=targets[i].getBoundingClientRect();
-   let c=document.createElement('div');c.className='flyclone';c.textContent=st.text;
-   c.style.left=st.x+'px';c.style.top=st.y+'px';c.style.width=st.w+'px';c.style.height=st.h+'px';
-   c.style.fontSize=getComputedStyle(targets[i]).fontSize;
-   document.body.appendChild(c);
-   targets[i].style.visibility='hidden';
-   let dx=(tr.left+tr.width/2)-(st.x+st.w/2),dy=(tr.top+tr.height/2)-(st.y+st.h/2);
-   let sx=Math.max(0.35,tr.width/st.w);
-   let a=c.animate([
-    {transform:'translate(0,0) scale(1)',opacity:1},
-    {transform:`translate(${dx}px,${dy}px) scale(${sx})`,opacity:0.95}
-   ],{duration:flyMs,easing:'cubic-bezier(.22,.9,.3,1)',fill:'forwards'});
-   a.onfinish=()=>{c.remove();targets[i].style.visibility='';};
-   if(reduced){c.remove();targets[i].style.visibility='';}
-  });
-  setTimeout(()=>{
-   stage.classList.remove('on','leaving');stage.hidden=true;stageBusy=false;stageSkipFn=null;
-   // glide down to the style prompt box
-   $("prompt").closest('.panel').scrollIntoView({behavior:reduced?'auto':'smooth',block:'start'});
-  },flyMs+120);
+  $("prompt").closest('.panel').scrollIntoView({behavior:'auto',block:'start'});
+  return;
  }
- stageSkipFn=function(){
-  if(skipped||landed>=total)return;skipped=true;
-  anims.forEach(a=>{try{a.finish();}catch(e){}});
-  wheelEls.forEach((w,i)=>land(i,w,w.querySelector('.item.final')));
- };
+ slotBusy=true;
+ let slotEls=[...document.querySelectorAll('#slots .slot')];
+ let valEls=slotEls.map(el=>el.querySelector('.val'));
+ let landed=0,total=slots.length,timers=[],done=false;
+ function land(i){
+  if(slotEls[i].dataset.landed)return;slotEls[i].dataset.landed='1';
+  slotEls[i].classList.remove('spinning');slotEls[i].classList.add('landed');
+  valEls[i].textContent=finals[i];
+  landed++;
+  beep(slots[i].locked?220:320+landed*40,0.12,'sine',0.04);
+  if(navigator.vibrate)navigator.vibrate(slots[i].locked?10:25);
+  if(landed>=total)finish();
+ }
+ function finish(){
+  if(done)return;done=true;
+  timers.forEach(clearTimeout);
+  document.removeEventListener('click',skip,true);
+  slotSkipFn=null;slotBusy=false;
+  slots.forEach((s,i)=>s.value=finals[i]);
+  renderSlots();buildPrompt();saveHistory(false);
+  [523,659,784].forEach((f,i)=>beep(f,0.18,'triangle',0.04,i*0.08));
+  setTimeout(()=>$("prompt").closest('.panel').scrollIntoView({behavior:'smooth',block:'start'}),350);
+ }
+ function skip(){slots.forEach((s,i)=>land(i));}
+ slotSkipFn=skip;
+ // attach after the roll click that started this has settled
+ setTimeout(()=>{if(slotBusy)document.addEventListener('click',skip,true);},50);
  slots.forEach((s,i)=>{
-  let wheel=document.createElement('div');
-  wheel.className='wheel'+(s.locked?' locked':' spinning');
-  let cat=document.createElement('div');cat.className='cat';cat.textContent=s.cat;
-  let win=document.createElement('div');win.className='win';
-  let strip=document.createElement('div');strip.className='strip';
-  win.appendChild(strip);wheel.appendChild(cat);wheel.appendChild(win);
-  if(s.locked){
-   let tag=document.createElement('div');tag.className='locktag';tag.textContent='🔒 locked';
-   wheel.appendChild(tag);
+  delete slotEls[i].dataset.landed;
+  slotEls[i].classList.remove('landed');
+  if(s.locked){timers.push(setTimeout(()=>land(i),200+Math.random()*300));return;}
+  slotEls[i].classList.add('spinning');
+  let spread=[900,1600,2400,3400][u],base=[1100,1100,1000,900][u];
+  let dur=base+Math.random()*spread;
+  let delay=Math.random()*(100+u*90);
+  let start=performance.now()+delay;
+  function cycle(){
+   if(done||slotEls[i].dataset.landed)return;
+   let now=performance.now();
+   if(now<start){timers.push(setTimeout(cycle,delay));return;}
+   let t=(now-start)/dur;
+   if(t>=1){land(i);return;}
+   valEls[i].textContent=pick(DATA[s.cat]);
+   beep(700+Math.random()*300,0.02,'sine',0.008);
+   // interval eases out: fast cycling, slowing into the land
+   let gap=45+Math.pow(t,2.2)*260;
+   timers.push(setTimeout(cycle,gap));
   }
-  wheelsEl.appendChild(wheel);wheelEls.push(wheel);
-  // randomized duration/rate per wheel per roll: finish order
-  // shuffles; unhinged widens the spread and the chaos
-  let spread=[1200,2000,2900,3900][u],base=[1500,1500,1400,1200][u];
-  let dur=s.locked?350:base+Math.random()*spread;
-  let delay=s.locked?0:Math.random()*(120+u*110);
-  let count=s.locked?3:Math.max(14,Math.min(44,Math.round(dur/85)));
-  let items=[];
-  for(let k=0;k<count-1;k++){
-   let v=pick(DATA[s.cat]);
-   if(k===count-2&&v===finals[i])v=pick(DATA[s.cat]); // near-miss, not a repeat
-   items.push(v);
-  }
-  items.push(finals[i]);
-  items.forEach((v,k)=>{
-   let d=document.createElement('div');
-   d.className='item'+(k===items.length-1?' final':'');
-   d.textContent=v;strip.appendChild(d);
-  });
-  let finalY=-(count-1)*itemH+itemH; // final centered in window
-  let startY=itemH;
-  if(reduced){
-   strip.style.transform=`translateY(${finalY}px)`;
-   timers.push(setTimeout(()=>land(i,wheel,strip.lastChild),250+i*90));
-   return;
-  }
-  // ticks that slow as the wheel slows
-  if(!s.locked){
-   let tickAt=delay+60,gap=55;
-   while(tickAt<delay+dur-180){
-    timers.push(setTimeout(()=>beep(900+Math.random()*500,0.03,'square',0.018),tickAt));
-    tickAt+=gap;gap*=1.14;
-   }
-  }
-  let anim=strip.animate([
-   {transform:`translateY(${startY}px)`,offset:0},
-   {transform:`translateY(${finalY+itemH*2.2}px)`,offset:0.72,easing:'cubic-bezier(.25,.7,.35,1)'},
-   {transform:`translateY(${finalY-itemH*0.32}px)`,offset:0.9,easing:'cubic-bezier(.3,1.4,.5,1)'}, // overshoot
-   {transform:`translateY(${finalY+itemH*0.09}px)`,offset:0.96},
-   {transform:`translateY(${finalY}px)`,offset:1}
-  ],{duration:dur,delay:delay,easing:'cubic-bezier(.15,.75,.25,1)',fill:'forwards'});
-  anims.push(anim);
-  anim.onfinish=()=>land(i,wheel,strip.lastChild);
+  cycle();
  });
 };
-if($("theatrical"))$("theatrical").onclick=()=>theatricalRoll();
-if($("stageSkip"))$("stageSkip").onclick=e=>{e.stopPropagation();if(stageSkipFn)stageSkipFn();};
-if($("stage"))$("stage").addEventListener('click',()=>{if(stageSkipFn)stageSkipFn();});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&stageBusy&&stageSkipFn)stageSkipFn();
+ if(e.key==='Escape'&&slotBusy&&slotSkipFn)slotSkipFn();
 });
