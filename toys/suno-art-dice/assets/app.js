@@ -2,6 +2,7 @@ let DATA={}, slots=[], custom=JSON.parse(localStorage.getItem('dice-templates')|
 let history=JSON.parse(localStorage.getItem('dice-history')||'[]');
 const $=id=>document.getElementById(id);
 const TEMPLATES={
+ "mash two genres":["genre","genre"],
  "genre mashup (2 lanes)":["genre","genre","aesthetic","instrument","vocal","production","mood","rhythm"],
  "genre mashup (3 lanes)":["genre","genre","genre","aesthetic","instrument","instrument","vocal","production","mood"],
  "five-layer formula":["genre","era","instrument","instrument","vocal","production","mood","rhythm"],
@@ -27,7 +28,9 @@ function buildPrompt(){
  let parts=slots.filter(s=>s.cat!=='structure'&&s.cat!=='exclude').map(s=>s.value);
  let u=+$("unhinged").value;
  $("unhingedLabel").textContent=["sane","spicy","unhinged","crime scene"][u];
- let p=parts.join(', ');
+ let p=(slots.length===2&&slots.every(s=>s.cat==='genre')&&slots[0].value&&slots[1].value)
+  ?`${slots[0].value} meets ${slots[1].value}, ${slots[0].value} foundation with ${slots[1].value} instrumentation and energy`
+  :parts.join(', ');
  if(p.length>980) p=p.slice(0,980).replace(/,[^,]*$/,'');
  $("prompt").value=p; $("charcount").textContent=`(${p.length}/1000)`;
  let st=slots.filter(s=>s.cat==='structure').map(s=>s.value);
@@ -63,7 +66,7 @@ function refreshTemplates(){
 fetch('assets/data.json').then(r=>r.json()).then(d=>{
  DATA=d;
  $("counts").textContent=Object.entries(d).map(([k,v])=>`${k} ${v.length.toLocaleString()}`).join(' · ')+` · total ${Object.values(d).reduce((a,v)=>a+v.length,0).toLocaleString()} tags`;
- refreshTemplates(); setTemplate(TEMPLATES["genre mashup (2 lanes)"]); renderHistory();
+ refreshTemplates(); setTemplate(TEMPLATES["mash two genres"]); renderHistory();
  ["genre","genre","aesthetic","instrument","vocal"].forEach(tplSlotRow);
  $("searchCat").innerHTML='<option value="">all categories</option>'+Object.keys(d).map(c=>`<option>${c}</option>`).join('');
 });
@@ -94,20 +97,6 @@ function doSearch(){
  $("results").innerHTML=out.slice(0,300).map(([c,v])=>`<div title="${c}">${v} <span style="color:#666">${c}</span></div>`).join('');
 }
 $("search").oninput=doSearch;$("searchCat").onchange=doSearch;
-
-// ---- mash two genres ----
-let mash=[{value:'',locked:false},{value:'',locked:false}];
-function renderMash(){
- $("mashSlots").innerHTML=mash.map((s,i)=>`<div class="slot ${s.locked?'locked':''}"><div class="cat">genre ${i+1}</div><div class="val">${s.value}</div>
- <button data-mr="${i}">🎲 reroll</button><button data-ml="${i}">${s.locked?'🔓 unlock':'🔒 lock'}</button></div>`).join('');
- document.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{let s=mash[+b.dataset.mr];s.locked=false;s.value=pick(DATA.genre);renderMash();});
- document.querySelectorAll('[data-ml]').forEach(b=>b.onclick=()=>{let s=mash[+b.dataset.ml];s.locked=!s.locked;renderMash();});
- $("mashPrompt").value=mash[0].value&&mash[1].value?`${mash[0].value} meets ${mash[1].value}, ${mash[0].value} foundation with ${mash[1].value} instrumentation and energy`:'';
-}
-function rollMash(){mash.forEach(s=>{if(!s.locked)s.value=pick(DATA.genre);});renderMash();}
-$("mashRoll").onclick=rollMash;
-$("mashCopy").onclick=()=>{navigator.clipboard.writeText($("mashPrompt").value);$("mashCopy").textContent='copied ✓';setTimeout(()=>$("mashCopy").textContent='copy mashup',1200);};
-$("mashExpand").onclick=()=>{expandLocal([{cat:'genre',value:mash[0].value},{cat:'genre',value:mash[1].value}]);document.getElementById('expanded').scrollIntoView({behavior:'smooth'});};
 
 // ---- expansion: suno-output prose form ----
 function byCat(list){let m={};list.forEach(s=>{(m[s.cat]=m[s.cat]||[]).push(s.value);});return m;}
@@ -180,7 +169,7 @@ renderLogin();
 const EXPAND_SYS=`You expand music style tags into the structured prose style description that Suno itself outputs after generation (the old magic-wand enhance form). Rules: one paragraph, under 950 characters. Open with the genre fusion and which genre is the foundation vs which supplies instrumentation/energy. Then, in order: aesthetic, instrumentation with distinct roles, harmony, rhythm/tempo, vocal character and delivery, production/mix texture, mood, and song arc (restrained opening, wider chorus, stripped bridge, bigger final chorus unless tags say otherwise). Describe constituent parts and hearable sound, never artist names. Dense and technical, not singable, no quotes, no preamble — output only the description.`;
 $("expandHarness").onclick=async()=>{
  let token=harnessToken();
- if(!token){$("expandStatus").textContent='log in with your passcode above first — or use local expansion.';$("loginPasscode").focus();return;}
+ if(!token){$("expandStatus").textContent='log in with your passcode in this panel first — or use local expansion.';$("loginPasscode").focus();return;}
  $("expandStatus").textContent='asking 343 harness…';
  try{
   let r=await fetch(HARNESS+'/v1/chat/completions',{method:'POST',
@@ -198,5 +187,3 @@ $("expandHarness").onclick=async()=>{
   expandLocal();
  }
 };
-// init mash once data loads
-let _iv=setInterval(()=>{if(DATA.genre){clearInterval(_iv);rollMash();}},100);
