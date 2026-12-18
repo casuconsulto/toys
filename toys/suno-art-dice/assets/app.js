@@ -11,7 +11,9 @@ const TEMPLATES={
  "minimal (clean suno)":["genre","instrument","vocal","mood","rhythm"],
  "maximal unhinged":["genre","genre","genre","aesthetic","instrument","instrument","vocal","vocal","production","mood","rhythm","era","wildcard","wildcard"],
  "instrumental":["genre","genre","instrument","instrument","production","mood","rhythm","structure"],
- "vocal showcase":["genre","vocal","vocal","instrument","production","mood","era"]};
+ "vocal showcase":["genre","vocal","vocal","instrument","production","mood","era"],
+ "usesuno 8 dimensions":["genre","instrument","mood","vocal","production","rhythm","arc","harmony"],
+ "clean + exclude":["genre","instrument","vocal","mood","production","exclude"]};
 const TONIGHT=["circus deathcore","circus phonk","circus trap","clowncore","calliope grindcore","barbershop deathcore","burlesque phonk","penny dreadful folk metal","clockwork idm","gaslight jazz rap","mariachi doom metal","zydeco gabber","flamenco deathcore","bossa nova deathcore","circus power metal"];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function rollSlot(s){ if(!s.locked) s.value=pick(DATA[s.cat]); }
@@ -22,7 +24,7 @@ function renderSlots(){
  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{let s=slots[+b.dataset.l];s.locked=!s.locked;renderSlots();});
 }
 function buildPrompt(){
- let parts=slots.filter(s=>s.cat!=='structure').map(s=>s.value);
+ let parts=slots.filter(s=>s.cat!=='structure'&&s.cat!=='exclude').map(s=>s.value);
  let u=+$("unhinged").value;
  $("unhingedLabel").textContent=["sane","spicy","unhinged","crime scene"][u];
  let p=parts.join(', ');
@@ -30,7 +32,8 @@ function buildPrompt(){
  $("prompt").value=p; $("charcount").textContent=`(${p.length}/1000)`;
  let st=slots.filter(s=>s.cat==='structure').map(s=>s.value);
  if(!st.length) st=["[Intro]","[Verse]","[Pre-Chorus]","[Chorus]","[Verse 2]","[Bridge]","[Chorus]","[Outro]"];
- $("lyrics").value=st.join('\n\n')+'\n';
+ let ex=slots.filter(s=>s.cat==='exclude').map(s=>s.value);
+ $("lyrics").value=st.join('\n\n')+'\n'+(ex.length?'\nexclude styles: '+ex.join(', ')+'\n':'');
 }
 function setTemplate(cats,preset){
  slots=cats.map(c=>({cat:c,value:'',locked:false}));
