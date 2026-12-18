@@ -149,7 +149,8 @@ if (typeof document !== 'undefined') {
   if (pd >= 1 && pd <= 4) state.depth = pd;
 
   const sample = document.createElement('canvas');
-  sample.width = sample.height = 512;
+  sample.width = sample.height =
+    matchMedia('(pointer: coarse)').matches ? 256 : 512;
   const sctx = sample.getContext('2d', { willReadFrequently: true });
 
   // draw an emoji fitted to its bounding box, centered in an S x S box
@@ -247,11 +248,11 @@ if (typeof document !== 'undefined') {
     }
     return out;
   }
-  function targetFamily() {
+  function targetFamily(emoji = state.emoji) {
     if (!emojiGroups) return null;
     for (const group of emojiGroups) {
       for (const [e, , sub] of groupEntries(group)) {
-        if (e === state.emoji) return { group: group[0], sub };
+        if (e === emoji) return { group: group[0], sub };
       }
     }
     return null;
@@ -339,19 +340,19 @@ if (typeof document !== 'undefined') {
     return Math.max(0, 1 - (0.55 * sigDist + 0.2 * Math.abs(a.cov - b.cov) +
                              0.25 * colorDist));
   }
-  function paletteSubset() {
+  function paletteSubsetFor(targetEmoji) {
     if (state.paletteSource === 'all') return { list: palette, note: 'all emoji' };
     if (state.paletteSource === 'similar') {
-      const target = palette.find(p => p.e === state.emoji);
+      const target = palette.find(p => p.e === targetEmoji);
       if (!target) return { list: palette, note: 'all emoji (target not in palette)' };
       const list = [...palette]
         .map(p => [emojiSimilarity(target, p), p])
         .sort((a, b) => b[0] - a[0])
         .slice(0, 72)
         .map(([, p]) => p);
-      return { list, note: `72 most similar to ${state.emoji} (shape+color)` };
+      return { list, note: `72 most similar to ${targetEmoji} (shape+color)` };
     }
-    const fam = targetFamily();
+    const fam = targetFamily(targetEmoji);
     if (!fam) return { list: palette, note: 'all emoji (target not in picker data)' };
     let list = palette.filter(p => p.group === fam.group);
     let note = `${fam.group.toLowerCase()} family`;
@@ -417,7 +418,7 @@ if (typeof document !== 'undefined') {
       if (palette) {
         const glyphKey = [emoji, n, state.variety, state.paletteSource].join('|');
         if (glyphCache.key !== glyphKey) {
-          const { list, note } = paletteSubset();
+          const { list, note } = paletteSubsetFor(emoji);
           const seedBase = [...emoji].reduce((a, ch) => a * 31 + ch.codePointAt(0), 7);
           const matched = matchCellsFast(cells, list, state.variety, seedBase, emoji);
           glyphCache = { key: glyphKey, glyphs: matched,
@@ -486,8 +487,9 @@ if (typeof document !== 'undefined') {
     // png: same grid; depth > 1 stamps mural sprites instead of glyphs.
     // tile resolution doubles per depth level (capped) so the fractal
     // survives actually zooming into the downloaded png.
-    let tile = Math.min(64 * 2 ** (state.depth - 1), Math.floor(6144 / n));
-    if (zoom.on) tile = Math.min(tile, Math.ceil(1280 / n)); // animation res cap
+    const maxCanvas = matchMedia('(pointer: coarse)').matches ? 2048 : 6144;
+    let tile = Math.min(64 * 2 ** (state.depth - 1), Math.floor(maxCanvas / n));
+    if (zoom.on) tile = Math.min(tile, Math.ceil((matchMedia('(pointer: coarse)').matches ? 900 : 1280) / n));
     const canvas = $('png');
     if (canvas.width !== n * tile) canvas.width = canvas.height = n * tile;
     const ctx = canvas.getContext('2d');
@@ -613,14 +615,15 @@ if (typeof document !== 'undefined') {
   function glyphBitmap(emoji) {
     let c = glyphBitmaps.get(emoji);
     if (c) return c;
-    if (glyphBitmaps.size > 600) glyphBitmaps.clear();
+    if (glyphBitmaps.size > 160) glyphBitmaps.delete(glyphBitmaps.keys().next().value);
     c = document.createElement('canvas');
-    c.width = c.height = 320;
+    const BS = matchMedia('(pointer: coarse)').matches ? 128 : 256;
+    c.width = c.height = BS;
     const ctx = c.getContext('2d');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `280px ${EMOJI_FONT}`;
-    ctx.fillText(emoji, 160, 172);
+    ctx.font = `${BS * 0.875}px ${EMOJI_FONT}`;
+    ctx.fillText(emoji, BS / 2, BS * 0.5375);
     glyphBitmaps.set(emoji, c);
     return c;
   }
@@ -631,24 +634,81 @@ if (typeof document !== 'undefined') {
     }
     return zoom.sprite;
   }
-  function drawZoomMural(ctx, ox, oy, size, W, alphaMul = 1) {
+  const muralDataCache = new Map();
+  function muralDataFor(emoji) {
+    const key = [emoji, state.n, state.mode, state.edge, state.strength,
+                 state.variety, state.paletteSource].join('|');
+    let data = muralDataCache.get(key);
+    if (data) return data;
+    if (zoom.buildBudget !== undefined && zoom.buildBudget <= 0) return null;
+    if (zoom.buildBudget !== undefined) zoom.buildBudget--;
+    const cells = sampleCells(emoji, state.n);
+    const { kinds, tone } = classifyCells(cells, state);
+    let glyphs = kinds.map(() => emoji);
+    if (state.mode === 'mosaic' && palette) {
+      const { list } = paletteSubsetFor(emoji);
+      const seedBase = [...emoji].reduce((a, ch) => a * 31 + ch.codePointAt(0), 7);
+      glyphs = matchCellsFast(cells, list, state.variety, seedBase, emoji);
+    }
+    data = { glyphs, kinds, cells, tone };
+    if (muralDataCache.size > 64) muralDataCache.delete(muralDataCache.keys().next().value);
+    muralDataCache.set(key, data);
+    return data;
+  }
+  function dataSprite(data) {
+    if (data.sprite) return data.sprite;
+    const S = 256, n = state.n, cell = S / n;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const i = y * n + x;
+        if (data.kinds[i] === 'bg') continue;
+        const scale = tileScale(data.cells[i], data.tone, state);
+        ctx.globalAlpha = cellAlpha(data.cells[i], data.tone);
+        const box = cell * 1.16 * scale;
+        ctx.drawImage(glyphBitmap(data.glyphs[i]),
+                      (x + 0.5) * cell - box / 2,
+                      (y + 0.5) * cell - box / 2, box, box);
+      }
+    }
+    data.sprite = c;
+    return c;
+  }
+  function drawZoomMural(ctx, ox, oy, size, W, alphaMul = 1, data = zoom) {
     const n = state.n, cell = size / n;
+    // small sub-murals stamp as one sprite instead of n*n glyph draws
+    if (size <= 420 && data !== zoom) {
+      ctx.globalAlpha = alphaMul;
+      ctx.drawImage(dataSprite(data), ox, oy, size, size);
+      ctx.globalAlpha = 1;
+      return;
+    }
     const x0 = Math.max(0, Math.floor((0 - ox) / cell));
     const x1 = Math.min(n - 1, Math.floor((W - ox) / cell));
     const y0 = Math.max(0, Math.floor((0 - oy) / cell));
     const y1 = Math.min(n - 1, Math.floor((W - oy) / cell));
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
+    // center-out order: the tiles being zoomed into claim the
+    // per-frame build budget first
+    const order = [];
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) order.push([x, y]);
+    order.sort((a, b) =>
+      ((ox + (a[0] + 0.5) * cell - W / 2) ** 2 + (oy + (a[1] + 0.5) * cell - W / 2) ** 2) -
+      ((ox + (b[0] + 0.5) * cell - W / 2) ** 2 + (oy + (b[1] + 0.5) * cell - W / 2) ** 2));
+    for (const [x, y] of order) {
+      {
         const i = y * n + x;
-        if (zoom.kinds[i] === 'bg') continue;
-        const scale = tileScale(zoom.cells[i], zoom.tone, state);
+        if (data.kinds[i] === 'bg') continue;
+        const scale = tileScale(data.cells[i], data.tone, state);
         const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell;
-        const alpha = cellAlpha(zoom.cells[i], zoom.tone) * alphaMul;
+        const alpha = cellAlpha(data.cells[i], data.tone) * alphaMul;
         // progressive break-apart: as a tile grows past the floor it
         // crossfades from a plain glyph into its sub-mural over two
         // octaves of cell size, instead of popping into pieces
         const floor = Math.max(28, W / 36) * (zoom.floorScale || 1);
-        const u = Math.min(1, Math.max(0, Math.log2(cell / (floor / 2)) / 2));
+        const u = Math.min(1, Math.max(0, Math.log2(cell / (floor / 2)) / 1.25));
         const f = u * u * (3 - 2 * u);
         if (f < 1) {
           // leaf stamp is a plain glyph: the base view reads as
@@ -656,12 +716,14 @@ if (typeof document !== 'undefined') {
           // structure only resolves as you dive into it
           ctx.globalAlpha = alpha * (1 - f);
           const box = cell * 1.16 * scale;
-          ctx.drawImage(glyphBitmap(zoom.glyphs[i]),
+          ctx.drawImage(glyphBitmap(data.glyphs[i]),
                         cx - box / 2, cy - box / 2, box, box);
         }
         if (f > 0) {
           const box = cell * scale;
-          drawZoomMural(ctx, cx - box / 2, cy - box / 2, box, W, alpha * f);
+          const sub = state.mode === 'mosaic'
+            ? (muralDataFor(data.glyphs[i]) || data) : data;
+          drawZoomMural(ctx, cx - box / 2, cy - box / 2, box, W, alpha * f, sub);
         }
       }
     }
@@ -716,8 +778,18 @@ if (typeof document !== 'undefined') {
     // origin eases from the still image's exact alignment (scale 1)
     // to focal-tile-centered (scale n, the wrap point), so starting
     // the zoom doesn't jump the mural off-center
-    const ox = (zoom.fx * W + (W / 2 - zoom.fx * W) * t) - zoom.fx * size;
-    const oy = (zoom.fy * W + (W / 2 - zoom.fy * W) * t) - zoom.fy * size;
+    const dt = Math.min(0.05, Math.max(0, (now - (zoom.lastFrame || now)) / 1000));
+    zoom.lastFrame = now;
+    // proportional approach: constant fraction per second, so the
+    // guidance feels the same at any zoom depth instead of snapping
+    const k = 1 - Math.exp(-dt * 0.8);
+    zoom.fx += ((zoom.tx ?? zoom.fx) - zoom.fx) * k;
+    zoom.fy += ((zoom.ty ?? zoom.fy) - zoom.fy) * k;
+    const fx = zoom.fx, fy = zoom.fy;
+    const ox = (fx * W + (W / 2 - fx * W) * t) - fx * size;
+    const oy = (fy * W + (W / 2 - fy * W) * t) - fy * size;
+    zoom.view = { ox, oy, size, W };
+    zoom.buildBudget = 2;
     const frameStart = performance.now();
     drawZoomMural(ctx, ox, oy, size, W);
     // adaptive detail: if frames run long, raise the recursion floor
@@ -746,6 +818,24 @@ if (typeof document !== 'undefined') {
       if (d < bestD) { bestD = d; best = [x, y]; }
     });
     if (best) { zoom.fx = (best[0] + 0.5) / n; zoom.fy = (best[1] + 0.5) / n; }
+    // focal point: a fixed point of the nesting map, p = c/(n-1) for
+    // some cell c — the same relative position inside every layer, so
+    // the dive stays aligned forever with zero drift. choose the
+    // fixed point whose cell is most solid, nearest the center.
+    let bestScore = -Infinity;
+    for (let cy = 0; cy < n; cy++) {
+      for (let cx = 0; cx < n; cx++) {
+        const i = cy * n + cx;
+        if (kinds[i] === 'bg') continue;
+        const px = cx / (n - 1), py = cy / (n - 1);
+        const score = cells[i].coverage -
+                      Math.hypot(px - 0.5, py - 0.5) * 1.5;
+        if (score > bestScore) {
+          bestScore = score; zoom.fx = px; zoom.fy = py;
+        }
+      }
+    }
+    zoom.tx = zoom.fx; zoom.ty = zoom.fy;
   }
   function setZoom(on) {
     zoom.on = on;
@@ -760,11 +850,18 @@ if (typeof document !== 'undefined') {
       $('hold-on').hidden = false;
       // let the overlay paint, then do the expensive prep in one go:
       // palette/glyph bitmaps are the freeze source if built mid-dive
-      setTimeout(() => {
+      setTimeout(async () => {
         if (!zoom.on) { $('hold-on').hidden = true; return; }
         render(); // applies the animation resolution cap
         refreshZoom();
-        for (const g of new Set(zoom.glyphs || [])) glyphBitmap(g);
+        const glyphSet = [...new Set(zoom.glyphs || [])];
+        for (let i = 0; i < glyphSet.length; i++) {
+          glyphBitmap(glyphSet[i]);
+          if (state.mode === 'mosaic' &&
+              !matchMedia('(pointer: coarse)').matches) muralDataFor(glyphSet[i]);
+          if (i % 4 === 3) await new Promise(r => setTimeout(r, 0));
+          if (!zoom.on) { $('hold-on').hidden = true; return; }
+        }
         zoom.floorScale = 1;
         zoom.start = performance.now();
         $('hold-on').hidden = true;
@@ -827,6 +924,16 @@ if (typeof document !== 'undefined') {
     syncIntroBtn();
     if (zoom.on) setZoom(true);
     else scheduleRender();
+  });
+  $('png').addEventListener('click', e => {
+    if (!zoom.on || !zoom.view) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const { ox, oy, size, W } = zoom.view;
+    const px = (e.clientX - rect.left) / rect.width * W;
+    const py = (e.clientY - rect.top) / rect.height * W;
+    // escape hatch: average toward the tapped point, gradually
+    zoom.tx = Math.min(1, Math.max(0, (px - ox) / size));
+    zoom.ty = Math.min(1, Math.max(0, (py - oy) / size));
   });
   $('zoom-on').addEventListener('click', () => setZoom(true));
   $('zoom-off').addEventListener('click', () => setZoom(false));
