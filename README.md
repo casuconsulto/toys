@@ -1,97 +1,102 @@
 # toys
 
-the rapid-prototype tier for casuconsulto.click. oz, dec 15
-2026: new ideas and rapid prototypes get pushed to
-`<name>.toys.casuconsulto.click` for a rapid preview. toys are
-not part of the deployment architecture — no repo of their own,
-no registry entry, no manifest gate, no deploy token. they're
-ideas, not projects. all toys are committed to this shared repo
-under `toys/<name>/` (oz, dec 15 2026: one repo instead of
-none — history from birth), and the box serves a checkout of
-it, each directory as its own subdomain. the public directory of everything in the toybox is
-https://toys.casuconsulto.click/.
+the rapid-prototype tier for casuconsulto.click (a personal site
+made of many small projects). a new idea gets a directory in this
+shared repo, `toys/<name>/`, and is immediately served as a static
+site at `<name>.toys.casuconsulto.click` — no repo of its own, no
+registration, no deployment pipeline. the public directory of
+everything in the toybox is https://toys.casuconsulto.click/.
+current toys include a hello-world seed, an emoji mural maker, a
+Suno art dice roller, and an interactive map of the site itself.
 
-## tiers
-
-    toy  ->  dev  ->  prod
-    disposable,     preview tier: repo, canonical subdomain,
-    outside the     <name>.preview vhost, born-preview switch,
-    architecture    deploys through the driver
-                    prod: oz flips the switch
+toys are ideas, not projects: disposable, static-only, and outside
+the site's deployment architecture. if one earns it, it is promoted
+to a real project (own repo, preview address, proper deploys) —
+and because every toy is structured like a project from birth,
+promotion is filling in blanks, not restructuring.
 
 ## using it
 
-    toy new <name>          scaffold toys/<name> in this repo
-    toy push <name>         commit + push + box pull, verify url
-    toy push <dir> [name]   import an outside dir as a toy, push
-    toy list                what's in the toybox
-    toy rm <name>           remove a toy (asks first)
+the `toy` script in this repo manages the toybox:
 
-pushing commits `toys/<name>/` (only that path), pushes to
-github, and the box pulls the checkout it serves from.
-static only — a toy that needs a backend is asking for
-architecture, and that's the promotion signal.
+```
+./toy new <name>          scaffold toys/<name> in this repo
+./toy push <name>         commit + push + server pull, verify url
+./toy push <dir> [name]   import an outside dir as a toy, push
+./toy list                what's in the toybox
+./toy rm <name>           remove a toy (asks first)
+```
 
-## project-shaped from birth
+pushing commits only `toys/<name>/`, pushes to GitHub, and the
+server pulls the checkout it serves from. this needs write access
+to the repo and ssh access to the server (`TOYS_SSH_HOST` /
+`TOYS_SSH_KEY` environment variables override the defaults) — it
+is the site owner's workflow, not a public service. anyone can
+browse the toys, though: they are public, just marked
+`noindex` so search engines leave them alone.
 
-a toy doesn't get a repo, but it's structured so promotion is
-filling in blanks, not restructuring:
+static only — a toy that needs a backend is asking for real
+architecture, and that is the promotion signal.
 
-    toys/<name>/
-      index.html    root-shaped; asset paths absolute (/assets/…)
-                    so it works unchanged at toy, preview, and
-                    canonical hosts
-      assets/
-      toy.json      promotion-ready manifest stub: label, title,
-                    description, created, intended canonical /
-                    preview hosts, deploy_set, preview_set,
-                    verify_urls — field names mirror the
-                    deploy-budget registry manifest
-                    (manifest_version 1)
-      README.md     what it is, status: toy, promotion notes
+## shape of a toy
 
-`toy push` generates toy.json if it's missing. the directory
-page reads title/description from it.
+```
+toys/<name>/
+  index.html    asset paths absolute (/assets/…) so the toy works
+                unchanged at its toy, preview, and canonical hosts
+  assets/
+  toy.json      manifest stub: label, title, description, created,
+                intended canonical/preview hosts, deploy file
+                lists, verify urls
+  README.md     what it is, status: toy, promotion notes
+```
+
+`./toy push` generates `toy.json` if it is missing; the directory
+page reads each toy's title/description from it.
 
 ## promotion
 
-when a toy earns it:
+when a toy becomes a project:
 
-1. extract `toys/<name>/` into its own repo under ozmos343
-   with history intact (git subtree split), toy dir becomes
-   the source dir (fill in `source_dir` in toy.json).
-2. registry entry in deploy-budget from toy.json's fields,
-   bootstrapped with `driver/new-project.py <label>` —
-   preview vhost, born on preview.
-3. deploys through the driver from then on; prod when oz
-   flips the switch.
-4. the toy url redirects to canonical or tombstones, so old
-   links don't rot silently.
+1. extract `toys/<name>/` into its own repo with history intact
+   (`git subtree split`).
+2. register it with the site's deployment tooling using the fields
+   already in `toy.json`; it starts life on a preview address
+   (`<name>.preview.casuconsulto.click`).
+3. from then on it deploys through that tooling, and the canonical
+   address (`<name>.casuconsulto.click`) is switched to production
+   deliberately.
+4. the toy url redirects to the canonical address or is retired
+   with a tombstone, so old links do not rot silently.
 
 ## how it works
 
-- dns (porkbun): `toys` + `*.toys` A records -> cloudzy box
-  (172.86.85.253). invent a label, the name already resolves.
-- caddy: one wildcard site block `*.toys.casuconsulto.click`
-  with on-demand tls, proxying to toys-host on 127.0.0.1:8016.
-  see `caddy/toys.caddy`. on-demand mints a per-toy cert only
-  when toys-host's `/ask` endpoint approves the label — its
-  directory exists in the checkout — so random labels can't
-  burn let's encrypt rate limit. no wildcard cert, no porkbun
-  api key on the box.
-- toys-host (`toys_host.py`, stdlib only, systemd unit
-  `toys-host.service`): routes by Host header — directory at
-  the apex, static files per toy, spa fallback for
-  extensionless paths, `x-robots-tag: noindex, nofollow` and
-  no-cache html everywhere. public, but not for search
-  engines.
-- reserved labels (www, api, admin, ask, index) can't be toys.
+- **dns**: `toys` and `*.toys` records point at the server, so any
+  invented label already resolves.
+- **caddy** (the web server): one wildcard site block for
+  `*.toys.casuconsulto.click` with on-demand TLS, proxying to the
+  toy host on `127.0.0.1:8016` — see `caddy/toys.caddy`. a
+  certificate is minted for a label only when the toy host's
+  `/ask` endpoint approves it (the toy's directory exists), so
+  random labels cannot burn Let's Encrypt rate limits.
+- **toys-host** (`toys_host.py`, Python standard library only,
+  systemd unit `toys-host.service`): routes by Host header —
+  directory page at the apex, static files per toy, fallback to
+  `index.html` for extensionless paths (single-page apps),
+  `x-robots-tag: noindex, nofollow` and no-cache html on every
+  response.
+- reserved labels (`www`, `api`, `admin`, `ask`, `index`) cannot
+  be toys.
 
-## box layout
+## structure
 
-    /srv/toys-repo/         checkout of this repo (box pulls on push)
-    /srv/toys-repo/toys/    toy directories, served as subdomains
-    /etc/systemd/system/toys-host.service
-    /etc/caddy/Caddyfile    global on_demand_tls ask + toys blocks
+- `toy` — the management CLI described above.
+- `toys_host.py` — the static host.
+- `toys/<name>/` — the toys themselves.
+- `caddy/toys.caddy`, `toys-host.service` — server configuration.
+- `tests/` — host tests: `python3 -m unittest discover -s tests`.
 
-tests: `python3 -m unittest discover -s tests`
+## history
+
+why the tier exists and the server layout:
+[docs/history.md](docs/history.md).
