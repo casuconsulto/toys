@@ -77,7 +77,7 @@ def toy_manifest(name, title=None, description=""):
         "preview_set": ["index.html", "assets"],
         "verify_urls": [f"https://{name}.casuconsulto.click/"],
         "notes": f"born as a toy at {name}.toys.casuconsulto.click; "
-                 "fill in source_dir/vercel_project at promotion",
+                 "fill in source_dir at promotion",
     }
 
 

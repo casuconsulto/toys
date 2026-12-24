@@ -6,11 +6,17 @@ shared repo, `toys/<name>/`, and is immediately served as a static
 site at `<name>.toys.casuconsulto.click` — no repo of its own, no
 registration, no deployment pipeline. the public directory of
 everything in the toybox is https://toys.casuconsulto.click/.
-current toys include a hello-world seed, an emoji mural maker, a
-Suno art dice roller, and an interactive map of the site itself.
+current toys, each live at `https://<name>.toys.casuconsulto.click/`:
+`hello` (seed toy proving the tier end to end), `emojji-mural`
+(one emoji in, a blown-up version of that emoji made out of that
+emoji out), `suno-art-dice` (art dice for Suno style prompts),
+and `tree` (interactive tree view of the casuconsulto.click
+estate).
 
 toys are ideas, not projects: disposable, static-only, and outside
-the site's deployment architecture. if one earns it, it is promoted
+the site's deployment architecture. (the toys-host server itself
+does have an entry, `toys-host`, in the deployment registry in
+the deploy-budget repo; individual toys don't.) if one earns it, it is promoted
 to a real project (own repo, preview address, proper deploys) —
 and because every toy is structured like a project from birth,
 promotion is filling in blanks, not restructuring.
@@ -29,8 +35,9 @@ the `toy` script in this repo manages the toybox:
 
 pushing commits only `toys/<name>/`, pushes to GitHub, and the
 server pulls the checkout it serves from. this needs write access
-to the repo and ssh access to the server (`TOYS_SSH_HOST` /
-`TOYS_SSH_KEY` environment variables override the defaults) — it
+to the repo and ssh access to the server (`TOYS_SSH_HOST`, default
+`tacitus@cloud.casuconsulto.click`, and `TOYS_SSH_KEY`, default
+`~/.ssh/id_ed25519`, override the ssh target) — it
 is the site owner's workflow, not a public service. anyone can
 browse the toys, though: they are public, just marked
 `noindex` so search engines leave them alone.
@@ -58,10 +65,13 @@ page reads each toy's title/description from it.
 
 when a toy becomes a project:
 
-1. extract `toys/<name>/` into its own repo with history intact
+1. extract `toys/<name>/` into its own repo under the
+   casuconsulto GitHub org with history intact
    (`git subtree split`).
 2. register it with the site's deployment tooling using the fields
-   already in `toy.json`; it starts life on a preview address
+   already in `toy.json` (bootstrapped with
+   `driver/new-project.py <label>` in the deploy-budget repo);
+   it starts life on a preview address
    (`<name>.preview.casuconsulto.click`).
 3. from then on it deploys through that tooling, and the canonical
    address (`<name>.casuconsulto.click`) is switched to production

@@ -41,3 +41,8 @@ porkbun api key on the box.
     /srv/toys-repo/toys/    toy directories, served as subdomains
     /etc/systemd/system/toys-host.service
     /etc/caddy/Caddyfile    global on_demand_tls ask + toys blocks
+
+- 2026-12-23: toys-host gained a deploy-budget registry entry
+  (`toys-host`) in the wave-0 reconcile; individual toys still
+  have none, by design. promotion target is now the casuconsulto
+  org, not ozmos343 as originally documented above.
