@@ -17,7 +17,7 @@
   <div class="term" id="term">
     <textarea id="shell" spellcheck="false" autocapitalize="off" autocorrect="off"
       autocomplete="off" aria-label="shellvetica shell"
-      placeholder="$ ">$ ls \ $ </textarea>
+      placeholder="$ ">$ ls \ </textarea>
   </div>
 
   <div class="chips" role="group" aria-label="try a command">
@@ -30,13 +30,13 @@
 
   <div class="controls">
     <label class="toggle"><input type="checkbox" id="enter-helper" checked>
-      enter key types <code> \ $</code> for me</label>
+      enter key types <code> \</code> for me</label>
     <button type="button" id="reset">reset</button>
     <button type="button" id="copy">copy session</button>
     <a class="button" href="/assets/Shellvetica.ttf" download>download the font</a>
   </div>
 
-  <p class="hint"><code>$ command \</code> runs it. a real newline wipes the state, so don't. long sessions (&gt;20 lines) may run out of memory — delete some commands. safari may struggle.</p>
+  <p class="hint">first command gets a <code>$</code>, every command ends with <code> \</code> — after that just type the next one. a real newline wipes the state, so don't. long sessions (&gt;20 lines) may run out of memory — delete some commands. safari may struggle.</p>
 
   <footer>
     font by <a href="https://eieio.games/shellvetica/">eieio</a> ·

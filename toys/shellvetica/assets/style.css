@@ -40,7 +40,7 @@ h1 {
    below the one physical line of text. */
 .term {
   width: 54ch;
-  height: 16lh;
+  height: 12lh;
   margin: 0 auto;
   padding: 16px 19.4px;
   border: 1px solid #39503d;
@@ -53,7 +53,7 @@ h1 {
   display: block;
   box-sizing: border-box;
   width: 54ch;
-  height: 16lh;
+  height: 12lh;
   margin: 0;
   padding: 0 0 3lh;
   scroll-padding-bottom: 4lh;
@@ -137,7 +137,7 @@ footer a { color: #39ff14; }
 @supports (font: -apple-system-body) {
   .term {
     writing-mode: vertical-lr;
-    columns: 16;
+    columns: 12;
     column-gap: 0;
     column-fill: auto;
     overflow: auto;

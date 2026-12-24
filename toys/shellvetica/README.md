@@ -9,7 +9,7 @@ a textarea set in eieio's Shellvetica font
 (https://eieio.games/shellvetica/), a unix-like shell implemented
 entirely in TrueType shaping rules. the shell is the font; this
 page only holds the textarea and a few typing helpers (enter key
-inserts ` \ $`, command chips, reset, copy session).
+inserts ` \`, command chips, reset, copy session).
 
 `assets/Shellvetica.ttf` is eieio's font as downloaded
 (sha256 7b4e6ae70ca9a248c302c3e2c1bfa0ea542590b1b048733955038b6c8d19608a),

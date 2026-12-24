@@ -19,7 +19,7 @@ function insertAtCursor(text) {
 shell.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && enterHelper.checked) {
     e.preventDefault();
-    insertAtCursor(' \\ $ ');
+    insertAtCursor(' \\ ');
   }
 });
 
@@ -28,17 +28,17 @@ shell.addEventListener('paste', (e) => {
   const text = e.clipboardData?.getData('text') ?? '';
   if (!text.includes('\n')) return;
   e.preventDefault();
-  insertAtCursor(text.replace(/\r?\n/g, ' \\ $ '));
+  insertAtCursor(text.replace(/\r?\n/g, ' \\ '));
 });
 
 document.querySelectorAll('[data-cmd]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const cmd = btn.dataset.cmd;
     const v = shell.value;
-    if (v.endsWith('$ ')) shell.value = v + cmd + ' \\ $ ';
-    else if (v.trimEnd().endsWith('\\')) shell.value = v.trimEnd() + ' $ ' + cmd + ' \\ $ ';
-    else if (v.trim() === '') shell.value = '$ ' + cmd + ' \\ $ ';
-    else shell.value = v + ' \\ $ ' + cmd + ' \\ $ ';
+    if (v.endsWith('$ ')) shell.value = v + cmd + ' \\ ';
+    else if (v.trimEnd().endsWith('\\')) shell.value = v.trimEnd() + ' ' + cmd + ' \\ ';
+    else if (v.trim() === '') shell.value = '$ ' + cmd + ' \\ ';
+    else shell.value = v + ' \\ ' + cmd + ' \\ ';
     focusEnd();
   });
 });
