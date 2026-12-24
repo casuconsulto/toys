@@ -1,0 +1,155 @@
+@font-face {
+  font-family: Shellvetica;
+  src: url(/assets/Shellvetica.ttf) format("truetype");
+  font-display: swap;
+}
+
+@font-palette-values --empty {
+  font-family: Shellvetica;
+  override-colors: 3 #808087;
+}
+
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #07090b;
+  color: #ebf2ec;
+  font: 16px/1.5 ui-monospace, Menlo, Consolas, monospace;
+}
+
+main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 28px 16px 40px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(34px, 9vw, 56px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-shadow: 3px 0 #ff2d95, -3px 0 #00e5ff;
+}
+
+.sub { color: #aabeb1; margin: 10px 0 22px; max-width: 62ch; }
+
+/* the shell box: geometry follows eieio's own demo css, because the
+   font's shaping assumes a 54ch-wide run and stacks output lines
+   below the one physical line of text. */
+.term {
+  width: 54ch;
+  height: 16lh;
+  margin: 0 auto;
+  padding: 16px 19.4px;
+  border: 1px solid #39503d;
+  background: #000;
+  font: 19px Shellvetica, monospace;
+  color: #ddd;
+}
+
+.term textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 54ch;
+  height: 16lh;
+  margin: 0;
+  padding: 0 0 3lh;
+  scroll-padding-bottom: 4lh;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  white-space: pre-wrap;
+  overflow: hidden;
+  clip-path: inset(0.24em 0 0);
+  resize: none;
+}
+
+.term textarea::placeholder { font-palette: --empty; }
+.term:focus-within { border-color: #39ff14; outline: 1px solid #39ff14; }
+
+.chips, .controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  margin: 18px auto 0;
+  max-width: 760px;
+}
+
+button, .button {
+  min-height: 44px;
+  padding: 10px 16px;
+  font: inherit;
+  color: #39ff14;
+  background: #0d1a10;
+  border: 1px solid #39503d;
+  border-radius: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+button:active, .button:active { background: #16301b; }
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #39503d;
+  border-radius: 10px;
+  background: #0d1a10;
+  cursor: pointer;
+}
+
+.toggle input { width: 20px; height: 20px; accent-color: #39ff14; }
+
+code { background: #22301f; padding: 0 5px; border-radius: 4px; }
+
+.hint { color: #aabeb1; text-align: center; max-width: 68ch; margin: 20px auto 0; }
+
+footer {
+  margin-top: 34px;
+  text-align: center;
+  color: #aabeb1;
+  font-size: 14px;
+}
+
+footer a { color: #39ff14; }
+
+@media (max-width: 723px) {
+  main { padding: 20px 8px 32px; }
+  .sub, .hint, footer { padding: 0 8px; }
+  .term {
+    padding: 8px;
+    font-size: round(down, min(19px, (100vw - 50px) / 30.69), 1px);
+  }
+}
+
+/* safari path, from eieio's demo: vertical writing mode + ss01 */
+@supports (font: -apple-system-body) {
+  .term {
+    writing-mode: vertical-lr;
+    columns: 16;
+    column-gap: 0;
+    column-fill: auto;
+    overflow: auto;
+    scroll-padding-bottom: 4lh;
+  }
+  .term textarea {
+    writing-mode: horizontal-tb;
+    width: 2160ch;
+    height: 40lh;
+    clip-path: none;
+    white-space: pre;
+    font-feature-settings: "ss01";
+    text-shadow: 54ch 40lh transparent;
+  }
+}

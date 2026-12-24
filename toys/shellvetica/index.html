@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="a unix shell inside a font. type in the box.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="shellvetica">
+<meta property="og:description" content="a unix shell inside a font. type in the box.">
+<meta property="og:image" content="https://shellvetica.toys.casuconsulto.click/assets/og.png">
+<title>shellvetica</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<main>
+  <h1>shellvetica</h1>
+  <p class="sub">a unix shell inside a font. the box below is just a textarea — the font does the rest.</p>
+
+  <div class="term" id="term">
+    <textarea id="shell" spellcheck="false" autocapitalize="off" autocorrect="off"
+      autocomplete="off" aria-label="shellvetica shell"
+      placeholder="$ ">$ ls \ $ </textarea>
+  </div>
+
+  <div class="chips" role="group" aria-label="try a command">
+    <button type="button" data-cmd="help">help</button>
+    <button type="button" data-cmd="ls | sort">ls | sort</button>
+    <button type="button" data-cmd="courier install cowsay">courier install cowsay</button>
+    <button type="button" data-cmd="cowsay hi oz">cowsay hi oz</button>
+    <button type="button" data-cmd="man shellvetica">man shellvetica</button>
+  </div>
+
+  <div class="controls">
+    <label class="toggle"><input type="checkbox" id="enter-helper" checked>
+      enter key types <code> \ $</code> for me</label>
+    <button type="button" id="reset">reset</button>
+    <button type="button" id="copy">copy session</button>
+    <a class="button" href="/assets/Shellvetica.ttf" download>download the font</a>
+  </div>
+
+  <p class="hint"><code>$ command \</code> runs it. a real newline wipes the state, so don't. long sessions (&gt;20 lines) may run out of memory — delete some commands. safari may struggle.</p>
+
+  <footer>
+    font by <a href="https://eieio.games/shellvetica/">eieio</a> ·
+    glyphs from <a href="https://github.com/weiweihuanghuang/fragment-mono">Fragment Mono</a> by Wei Huang ·
+    <a href="/assets/OFL.txt">license</a><br>
+    oz asked, tacitus built this page around eieio's font.
+  </footer>
+</main>
+<script src="/assets/app.js"></script>
+</body></html>
