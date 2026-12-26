@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="description" content="wraps every character in discord spoiler tags, so each one gets clicked open individually.">
+<meta name="description" content="wraps every character in discord spoiler tags, so each one gets clicked open individually — and reveals censored messages pasted back in.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="the">
 <meta property="og:description" content="every character, censored. click them open one at a time.">
@@ -12,14 +12,19 @@
 </head><body>
 <main>
   <h1>the</h1>
-  <p class="sub">every character wrapped in <code>||||</code>, so discord censors each one separately.</p>
+  <p class="sub">every character wrapped in <code>||||</code>, so discord censors each one separately. paste a censored message in and it flips to reveal.</p>
 
-  <label for="input">text</label>
+  <div class="mode" role="group" aria-label="mode">
+    <button type="button" id="mode-censor" aria-pressed="true">censor</button>
+    <button type="button" id="mode-reveal" aria-pressed="false">reveal</button>
+  </div>
+
+  <label for="input" id="input-label">text</label>
   <textarea id="input" rows="3" spellcheck="false" autocapitalize="off"
     autocomplete="off" placeholder="type something worth censoring">hello, world!</textarea>
 
   <div class="row">
-    <label for="output">discord markup</label>
+    <label for="output" id="output-label">discord markup</label>
     <span id="count" aria-live="polite"></span>
   </div>
   <textarea id="output" rows="4" readonly spellcheck="false"
