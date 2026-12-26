@@ -10,8 +10,10 @@ current toys, each live at `https://<name>.toys.casuconsulto.click/`:
 `hello` (seed toy proving the tier end to end), `emojji-mural`
 (one emoji in, a blown-up version of that emoji made out of that
 emoji out), `suno-art-dice` (art dice for Suno style prompts),
-and `tree` (interactive tree view of the casuconsulto.click
-estate).
+`tree` (interactive tree view of the casuconsulto.click
+estate), `shellvetica` (a unix shell inside a font), and `the`
+(every character wrapped in discord spoiler tags, censored one
+at a time).
 
 toys are ideas, not projects: disposable, static-only, and outside
 the site's deployment architecture. (the toys-host server itself
