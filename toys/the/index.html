@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="wraps every character in discord spoiler tags, so each one gets clicked open individually.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="the">
+<meta property="og:description" content="every character, censored. click them open one at a time.">
+<meta property="og:image" content="https://the.toys.casuconsulto.click/assets/og.png">
+<title>the</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<main>
+  <h1>the</h1>
+  <p class="sub">every character wrapped in <code>||||</code>, so discord censors each one separately.</p>
+
+  <label for="input">text</label>
+  <textarea id="input" rows="3" spellcheck="false" autocapitalize="off"
+    autocomplete="off" placeholder="type something worth censoring">hello, world!</textarea>
+
+  <div class="row">
+    <label for="output">discord markup</label>
+    <span id="count" aria-live="polite"></span>
+  </div>
+  <textarea id="output" rows="4" readonly spellcheck="false"
+    aria-label="discord spoiler markup"></textarea>
+  <p id="over" class="over" hidden>⚠ over discord's 2000-character message limit — shorten the text or split it.</p>
+
+  <div class="controls">
+    <button type="button" id="copy">copy markup</button>
+    <button type="button" id="reveal-all">reveal all</button>
+    <button type="button" id="hide-all">hide all</button>
+  </div>
+
+  <label>preview — click a block</label>
+  <div id="preview" aria-label="spoiler preview"></div>
+</main>
+<script src="/assets/app.js"></script>
+</body></html>

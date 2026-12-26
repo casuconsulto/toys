@@ -1,0 +1,107 @@
+:root {
+  --bg: #101014;
+  --panel: #1a1a21;
+  --text: #e8e8ec;
+  --muted: #9a9aa6;
+  --border: #33333f;
+  --block: #2b2d31;
+  --block-hover: #35373d;
+  --accent: #39ff88;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f4f6;
+    --panel: #ffffff;
+    --text: #17171c;
+    --muted: #5c5c68;
+    --border: #d4d4dc;
+    --block: #1e1f22;
+    --block-hover: #2b2d31;
+    --accent: #007a3d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  margin: 0;
+  padding: 1.25rem 1rem 3rem;
+  line-height: 1.5;
+}
+main { max-width: 42rem; margin: 0 auto; }
+h1 { font-size: 2.5rem; margin: 0.5rem 0 0.25rem; letter-spacing: -0.03em; }
+.sub { color: var(--muted); margin: 0 0 1.5rem; }
+code { color: var(--accent); }
+label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 1rem 0 0.35rem;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+#count { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+textarea {
+  width: 100%;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+textarea:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.over { border: 1px dashed var(--muted); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.6rem 1rem;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+button:hover { border-color: var(--muted); }
+#copy { border-color: var(--accent); }
+#preview {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.9rem;
+  font-size: 1.15rem;
+  line-height: 1.9;
+  word-break: break-word;
+  min-height: 4rem;
+  white-space: pre-wrap;
+}
+#preview .spoiler {
+  background: var(--block);
+  color: transparent;
+  border: none;
+  border-radius: 0.25rem;
+  padding: 0.05em 0.18em;
+  margin: 0 0.06em;
+  font: inherit;
+  min-height: 0;
+  cursor: pointer;
+  user-select: none;
+}
+#preview .spoiler:hover { background: var(--block-hover); }
+#preview .spoiler.revealed {
+  background: color-mix(in srgb, var(--block) 35%, transparent);
+  color: var(--text);
+  user-select: text;
+}

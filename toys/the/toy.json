@@ -1,0 +1,24 @@
+{
+  "toy_version": 1,
+  "status": "toy",
+  "label": "the",
+  "title": "the",
+  "description": "every character wrapped in discord spoiler tags, censored one at a time",
+  "created": "2026-12-26",
+  "canonical_host": "the.casuconsulto.click",
+  "preview_label": "the",
+  "preview_host": "the.preview.casuconsulto.click",
+  "source_dir": null,
+  "deploy_set": [
+    "index.html",
+    "assets"
+  ],
+  "preview_set": [
+    "index.html",
+    "assets"
+  ],
+  "verify_urls": [
+    "https://the.casuconsulto.click/"
+  ],
+  "notes": "born as a toy at the.toys.casuconsulto.click; fill in source_dir at promotion"
+}
