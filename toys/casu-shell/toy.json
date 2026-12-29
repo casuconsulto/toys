@@ -1,0 +1,16 @@
+{
+  "toy_version": 1,
+  "status": "toy",
+  "label": "casu-shell",
+  "title": "casu-shell",
+  "description": "real casu-shell in a sandboxed web terminal: structured pipelines, enumerated transitions, friction log",
+  "created": "2026-12-29",
+  "canonical_host": "casu-shell.toys.casuconsulto.click",
+  "preview_label": "casu-shell",
+  "preview_host": "casu-shell.preview.casuconsulto.click",
+  "source_dir": "~/workspace/casu-shell-toy",
+  "deploy_set": ["index.html"],
+  "preview_set": ["index.html"],
+  "verify_urls": ["https://casu-shell.toys.casuconsulto.click/"],
+  "notes": "backend exception to static-only toys: javascript service in casuconsulto/casu-shell-toy, driver service channel, caddy block proxies this host to it; this directory exists for directory listing + on-demand tls ask"
+}

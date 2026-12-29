@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>casu-shell — toys</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0e11; --panel:#12161b; --ink:#d7e0e8; --dim:#8a97a3; --acc:#7ee787; --warn:#e3b341; --line:#232a31; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  header { padding:10px 14px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .sub { color:var(--dim); font-size:12px; }
+  header button, .chip { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  header button:active, .chip:active { border-color:var(--acc); }
+  #chips { display:flex; gap:6px; flex-wrap:wrap; padding:8px 14px; border-bottom:1px solid var(--line); }
+  #term { padding:12px 14px; height:calc(100dvh - 210px); min-height:280px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; }
+  .cmd { color:var(--acc); }
+  .err { color:var(--warn); }
+  .sys { color:var(--dim); }
+  .block { margin:2px 0 10px; }
+  .block .tools { display:flex; gap:6px; margin:4px 0; }
+  .block .tools button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:5px; font:inherit; font-size:11px; padding:2px 8px; cursor:pointer; }
+  .block .tools button.on { color:var(--acc); border-color:var(--acc); }
+  table { border-collapse:collapse; margin:4px 0; font-size:13px; }
+  th, td { border:1px solid var(--line); padding:3px 8px; text-align:left; }
+  th { color:var(--dim); font-weight:600; }
+  #bar { display:flex; gap:8px; padding:10px 14px; border-top:1px solid var(--line); align-items:center; }
+  #prompt { color:var(--acc); }
+  #in { flex:1; background:var(--panel); border:1px solid var(--line); border-radius:6px; color:var(--ink); font:inherit; padding:10px; min-width:0; }
+  #in:focus { outline:1px solid var(--acc); }
+  footer { padding:6px 14px 12px; color:var(--dim); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>casu-shell</h1>
+  <span class="sub">real binary, sandboxed session — structured pipelines, enumerated transitions, friction log</span>
+  <button id="reset" type="button">new session</button>
+</header>
+<div id="chips"></div>
+<main id="term" aria-live="polite"></main>
+<form id="bar">
+  <span id="prompt">casu#</span>
+  <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ls | count" aria-label="command">
+  <button class="chip" type="submit">run</button>
+</form>
+<footer id="limits">jail: rootdirectory + private network + dynamic uid, /usr read-only, home is yours alone. limits: 15m idle, 30m lifetime, 256mb, 1mb output. no network. state doctor=ok tx=open, so write/rm/git-push classes are valid transitions here; try <code>git -C repo status</code>.</footer>
+<script>
+const term = document.getElementById("term");
+const input = document.getElementById("in");
+let ws = null, history = [], hIdx = -1, curBlock = null, curText = "";
+
+const CHIPS = ["ls", "ls | count", "ls | json", "cat data/people.json | json", "git -C repo status", "git -C repo log --oneline", "friction count", "friction web terminal feels", "echo hello | count", "for i in 1 2 3; do echo $i; done"];
+const chipsEl = document.getElementById("chips");
+for (const c of CHIPS) {
+  const b = document.createElement("button");
+  b.className = "chip"; b.type = "button"; b.textContent = c;
+  b.onclick = () => { input.value = c; run(); };
+  chipsEl.appendChild(b);
+}
+
+function line(text, cls) {
+  const d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = text;
+  term.appendChild(d);
+  term.scrollTop = term.scrollHeight;
+  return d;
+}
+function newBlock() {
+  curText = "";
+  curBlock = document.createElement("div");
+  curBlock.className = "block";
+  const pre = document.createElement("div");
+  curBlock.appendChild(pre);
+  curBlock._pre = pre;
+  term.appendChild(curBlock);
+}
+function finishBlock() {
+  if (!curBlock) return;
+  const text = curText.trim();
+  let parsed = null;
+  try { parsed = JSON.parse(text); } catch {}
+  if (parsed && (Array.isArray(parsed) || typeof parsed === "object")) {
+    const tools = document.createElement("div");
+    tools.className = "tools";
+    const views = {};
+    const mk = (name, render) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = name;
+      b.onclick = () => {
+        for (const x of tools.children) x.classList.remove("on");
+        b.classList.add("on");
+        curBlock._pre.replaceChildren(render());
+        term.scrollTop = term.scrollHeight;
+      };
+      views[name] = b; tools.appendChild(b);
+    };
+    mk("table", () => renderTable(parsed));
+    mk("json", () => { const p = document.createElement("div"); p.textContent = JSON.stringify(parsed, null, 2); return p; });
+    mk("text", () => { const p = document.createElement("div"); p.textContent = curText; return p; });
+    curBlock.prepend(tools);
+    views.table.click();
+  }
+  curBlock = null; curText = "";
+  term.scrollTop = term.scrollHeight;
+}
+function renderTable(data) {
+  const rows = Array.isArray(data) ? data : [data];
+  const keys = [...new Set(rows.flatMap(r => (r && typeof r === "object") ? Object.keys(r) : ["value"]))];
+  const t = document.createElement("table");
+  const head = t.insertRow();
+  for (const k of keys) { const th = document.createElement("th"); th.textContent = k; head.appendChild(th); }
+  for (const r of rows) {
+    const tr = t.insertRow();
+    for (const k of keys) {
+      const td = tr.insertCell();
+      const v = (r && typeof r === "object") ? r[k] : r;
+      td.textContent = v === undefined ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
+    }
+  }
+  return t;
+}
+
+async function connect() {
+  term.replaceChildren();
+  line("starting sandboxed session…", "sys");
+  const r = await fetch("/api/session", { method: "POST" });
+  const s = await r.json();
+  if (!r.ok) { line("error: " + (s.error || r.status), "err"); return; }
+  ws = new WebSocket(`ws${location.protocol === "https:" ? "s" : ""}://${location.host}/ws?id=${s.id}&token=${s.token}`);
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "ready") line("session ready. home seeded: README.md, notes/, data/, scripts/, repo/ (git). try a chip or type.", "sys");
+    else if (m.type === "output") {
+      let data = m.data.replace(/\r/g, "");
+      if (m.stream === "stderr") {
+        // prompt marks command completion
+        const parts = data.split("casu# ");
+        parts.forEach((p, i) => {
+          if (p) line(p.replace(/\n$/, ""), "err");
+          if (i < parts.length - 1) finishBlock();
+        });
+      } else {
+        if (!curBlock) newBlock();
+        curText += data;
+        curBlock._pre.textContent = curText.replace(/\n$/, "");
+        term.scrollTop = term.scrollHeight;
+      }
+    }
+    else if (m.type === "exit") { finishBlock(); line(`shell exited (${m.code}). new session to continue.`, "sys"); }
+    else if (m.type === "error") line("error: " + m.message, "err");
+  };
+  ws.onclose = () => line("connection closed.", "sys");
+  input.focus();
+}
+function run() {
+  const cmd = input.value.trim();
+  if (!cmd || !ws || ws.readyState !== 1) return;
+  finishBlock();
+  line("casu# " + cmd, "cmd");
+  history.push(cmd); hIdx = history.length;
+  ws.send(JSON.stringify({ type: "input", data: cmd + "\n" }));
+  input.value = "";
+}
+document.getElementById("bar").addEventListener("submit", (e) => { e.preventDefault(); run(); });
+input.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowUp" && hIdx > 0) { e.preventDefault(); input.value = history[--hIdx]; }
+  if (e.key === "ArrowDown" && hIdx < history.length) { e.preventDefault(); input.value = history[++hIdx] || ""; }
+});
+document.getElementById("reset").onclick = () => { try { ws?.send(JSON.stringify({ type: "kill" })); ws?.close(); } catch {} connect(); };
+connect();
+</script>
+</body>
+</html>
