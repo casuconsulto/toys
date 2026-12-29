@@ -112,3 +112,11 @@ when a toy becomes a project:
 
 why the tier exists and the server layout:
 [docs/history.md](docs/history.md).
+
+## glossary
+
+| term | meaning |
+|---|---|
+| casuconsulto | the org that owns these projects (and its domain) |
+| preview | the pre-production deployment used to check changes |
+| estate | the whole set of projects and servers |
