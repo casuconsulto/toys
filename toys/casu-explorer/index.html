@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>casu explorer</title>
+<style>
+:root{--bg:#0b0f0c;--panel:#131a14;--ink:#e8f0e8;--mut:#9db3a0;--acc:#7ee787;--acc2:#f778ba;--acc3:#79c0ff;--line:#2a3a2c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 ui-monospace,Menlo,monospace}
+header{padding:14px 16px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:22px;text-transform:lowercase}
+.sub{color:var(--mut);font-size:13px}main{display:grid;grid-template-columns:1fr;gap:0}
+@media(min-width:900px){main{grid-template-columns:1.4fr 1fr}}
+section{padding:14px 16px;border-bottom:1px solid var(--line)}
+input[type=search]{width:100%;padding:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--acc);outline:2px solid var(--acc)}
+svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.node{cursor:pointer}.node text{fill:var(--ink);font-size:11px}.node:focus{outline:none}.node:focus shape,.node.sel shape{stroke-width:3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:left;width:100%}
+.card b{display:block}.tag{color:var(--mut);font-size:12px}
+#detail{position:sticky;top:0;background:var(--panel);border-left:1px solid var(--line);min-height:200px}
+code{background:#000;padding:2px 6px;border-radius:4px;word-break:break-all}
+a{color:var(--acc3)} .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid var(--line);padding:5px;text-align:left}
+</style></head><body>
+<header><h1>casu explorer</h1><div class="sub">graphical map of casu: verbs, hooks, conditions, actions, conventions, transitions. click a node. shape + label, never color alone. data generated from live registries <span id="gen"></span>.</div></header>
+<main>
+<div>
+<section aria-label="graph"><input type=search id=q placeholder="search nodes…" aria-label="search nodes">
+<div class=chips id=filters></div><svg id=graph viewBox="0 0 720 460" role=list aria-label="casu graph"></svg>
+<div class=sub>○ verb · ◆ hook · ▲ condition · ■ action · ⬠ convention type · edges: lifecycle flow + verb→domain</div></section>
+<section aria-label="panels"><h2>panels</h2><div id=panels></div></section>
+<section aria-label="transitions"><h2>transition table</h2><div id=trans></div></section>
+</div>
+<section id=detail aria-live=polite><h2>detail</h2><p class=sub>select a node.</p></section>
+</main>
+<script>
+const TOY="https://casu-shell.toys.casuconsulto.click/";
+const shapes={verb:"○",hook:"◆",condition:"▲",action:"■",convention:"⬠"};
+let nodes=[],filter="all",sel=null;
+const $=s=>document.querySelector(s);
+function example(n){
+ if(n.kind==="verb")return "casu "+n.label;
+ if(n.kind==="hook")return "casu lifecycle list";
+ if(n.kind==="condition"||n.kind==="action")return "casu lifecycle list";
+ if(n.kind==="convention")return "casu conventions "+n.label+" --minimal";
+ return "casu orient";}
+function detail(n){sel=n;document.querySelectorAll(".node").forEach(e=>e.classList.toggle("sel",e.dataset.id===n.id));
+ const cmd=example(n);
+ $("#detail").innerHTML=`<h2>${shapes[n.kind]} ${n.label}</h2><p class=tag>kind: ${n.kind}</p><p>${n.desc||""}</p>
+ <pre>${JSON.stringify(n.meta,null,1)}</pre><p>example: <code>${cmd}</code></p>
+ <div class=row><button id=copy>copy command</button><a href="${TOY}" target=_blank rel=noopener>open toy terminal ↗</a></div>
+ <p class=sub>paste the command in the toy terminal to try it in the sandbox.</p>`;
+ $("#copy").onclick=()=>navigator.clipboard?.writeText(cmd);}
+function draw(){
+ const q=$("#q").value.toLowerCase();
+ const vis=nodes.filter(n=>(filter==="all"||n.kind===filter)&&(!q||n.label.toLowerCase().includes(q)));
+ const cols={verb:70,hook:250,condition:410,action:550,convention:660};
+ const counts={};const pos=new Map();
+ vis.forEach(n=>{const i=counts[n.kind]=(counts[n.kind]||0)+1;pos.set(n.id,[cols[n.kind],30+i*22]);});
+ const edges=[["hook:tx.open","hook:tx.turn"],["hook:tx.turn","hook:exec.pre"],["hook:exec.pre","hook:exec.post"],["hook:exec.post","hook:tx.close-requested"],["hook:tx.close-requested","hook:tx.sealed"],["condition:doctor.ok","action:refuse"],["condition:git.pushed","action:seal-summary"],["condition:orient.receipt","action:surface-conventions"]];
+ let h=edges.filter(([a,b])=>pos.has(a)&&pos.has(b)).map(([a,b])=>`<line x1=${pos.get(a)[0]} y1=${pos.get(a)[1]} x2=${pos.get(b)[0]} y2=${pos.get(b)[1]} stroke="#2a3a2c"/>`).join("");
+ const fill={verb:"#7ee787",hook:"#f778ba",condition:"#ffa657",action:"#79c0ff",convention:"#d2a8ff"};
+ h+=vis.slice(0,120).map(n=>{const[x,y]=pos.get(n.id);
+  const s=n.kind==="hook"?`<rect x=${x-7} y=${y-7} width=14 height=14 transform="rotate(45 ${x} ${y})" fill=none stroke="${fill[n.kind]}"/>`
+   :n.kind==="condition"?`<path d="M${x} ${y-8} L${x+8} ${y+7} L${x-8} ${y+7} Z" fill=none stroke="${fill[n.kind]}"/>`
+   :n.kind==="action"?`<rect x=${x-7} y=${y-7} width=14 height=14 fill=none stroke="${fill[n.kind]}"/>`
+   :n.kind==="convention"?`<circle cx=${x} cy=${y} r=8 fill=none stroke="${fill[n.kind]}" stroke-dasharray="3 2"/>`
+   :`<circle cx=${x} cy=${y} r=7 fill=none stroke="${fill[n.kind]}"/>`;
+  return `<g class=node data-id="${n.id}" tabindex=0 role=listitem aria-label="${n.kind} ${n.label}">${s}<text x=${x+12} y=${y+4}>${n.label}</text></g>`}).join("");
+ $("#graph").innerHTML=h;
+ document.querySelectorAll(".node").forEach(e=>{const n=nodes.find(x=>x.id===e.dataset.id);
+  e.onclick=()=>detail(n);e.onkeydown=ev=>{if(ev.key==="Enter")detail(n)}});}
+fetch("/assets/data.json").then(r=>r.json()).then(d=>{
+ $("#gen").textContent=d.generated.slice(0,10);
+ nodes=[...d.verbs.map(v=>({id:"verb:"+v.name,kind:"verb",label:v.name,desc:v.usage,meta:v})),
+  ...d.hooks.map(h=>({id:"hook:"+h.id,kind:"hook",label:h.id,desc:h.sync?"synchronous, may refuse":"recorded, silent by default",meta:h})),
+  ...d.conditions.map(c=>({id:"condition:"+c.id,kind:"condition",label:c.id,desc:"predicate, "+c.cost,meta:c})),
+  ...d.actions.map(a=>({id:"action:"+a.id,kind:"action",label:a.id,desc:a.surfaces?"surfaces text":"silent",meta:a})),
+  ...d.conventions.map(c=>({id:"convention:"+c.type,kind:"convention",label:c.type,desc:c.count+" convention entries",meta:c}))];
+ $("#filters").innerHTML=["all","verb","hook","condition","action","convention"].map(k=>
+  `<button data-f=${k} aria-pressed=${k==="all"}>${k==="all"?"✦":shapes[k]} ${k}</button>`).join("");
+ document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f;
+  document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));draw();});
+ $("#q").oninput=draw;draw();
+ const panel=(t,items)=>`<h3>${t} (${items.length})</h3><div class=grid>${items.map(n=>
+   `<button class=card data-n="${n.id}"><b>${shapes[n.kind]} ${n.label}</b><span class=tag>${n.desc||""}</span></button>`).join("")}</div>`;
+ $("#panels").innerHTML=panel("hooks ◆",nodes.filter(n=>n.kind==="hook"))
+  +panel("conditions ▲",nodes.filter(n=>n.kind==="condition"))
+  +panel("actions ■",nodes.filter(n=>n.kind==="action"))
+  +panel("conventions ⬠",nodes.filter(n=>n.kind==="convention"))
+  +panel("verbs ○",nodes.filter(n=>n.kind==="verb"));
+ document.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>detail(nodes.find(n=>n.id===b.dataset.n)));
+ $("#trans").innerHTML=`<table><tr><th>class</th><th>doctor</th><th>tx</th><th>valid</th></tr>${
+  d.transitions.transitions.map(t=>`<tr><td>${t.class}</td><td>${t.doctor}</td><td>${t.tx}</td><td>${t.valid?"✓ valid":"✗ invalid"}</td></tr>`).join("")}</table>
+  <p class=sub>default invalid, unknown class fails loud. doctor/friction live in toy: <code>casu doctor</code> · <code>casu friction list</code></p>`;
+ detail(nodes.find(n=>n.id==="hook:exec.pre"));
+});
+</script></body></html>

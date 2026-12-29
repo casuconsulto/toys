@@ -1,0 +1,697 @@
+{
+ "generated": "2026-12-29T22:43:15.419Z",
+ "verbs": [
+  {
+   "name": "today",
+   "aliases": [],
+   "usage": "casu today [--date YYYY-MM-DD] (calendar read)"
+  },
+  {
+   "name": "travel",
+   "aliases": [],
+   "usage": "casu travel [destination] (dashboard chains + calendar)"
+  },
+  {
+   "name": "registry",
+   "aliases": [],
+   "usage": "casu registry get|list|put <id> <file.json>|delete <id> [--apply] (dry-run default)"
+  },
+  {
+   "name": "switch",
+   "aliases": [],
+   "usage": "casu switch list|show <slug>|history [slug]|flip <slug> prod|preview --reason <why> [--apply]"
+  },
+  {
+   "name": "discourse",
+   "aliases": [],
+   "usage": "casu discourse list [--property P]|show <slug>"
+  },
+  {
+   "name": "bidipoqo",
+   "aliases": [],
+   "usage": "casu bidipoqo status|jobs|result <bp-id> (submit via connector)"
+  },
+  {
+   "name": "blog",
+   "aliases": [],
+   "usage": "casu blog list [--kind K] [--limit n]|read <slug>"
+  },
+  {
+   "name": "irc",
+   "aliases": [],
+   "usage": "casu irc status (bownser health + hardchats host)"
+  },
+  {
+   "name": "playa",
+   "aliases": [],
+   "usage": "casu playa now|search <q>|stats (la.playa read; control via connector)"
+  },
+  {
+   "name": "hub",
+   "aliases": [],
+   "usage": "casu hub iop|daily [--limit n] [--full]|retention"
+  },
+  {
+   "name": "health",
+   "aliases": [],
+   "usage": "casu health [property] (registry host + healthz.json)"
+  },
+  {
+   "name": "search",
+   "aliases": [],
+   "usage": "casu search suno|lyrics|wordspace <query> [--limit n]"
+  },
+  {
+   "name": "games",
+   "aliases": [],
+   "usage": "casu games list|status (host reachability)"
+  },
+  {
+   "name": "cads",
+   "aliases": [],
+   "usage": "casu cads log c=<0-10> [a= d= s=] [note=...]|latest (local cli only; values stdout only, never audit)"
+  },
+  {
+   "name": "transit",
+   "aliases": [],
+   "usage": "casu transit departures --stop <id|name> [--route R] [--direction 0|1] [--limit n] | stops --search <text>"
+  },
+  {
+   "name": "history",
+   "aliases": [],
+   "usage": "casu history grep <term> [--limit n] (seed 7 history adapter)"
+  },
+  {
+   "name": "archive",
+   "aliases": [],
+   "usage": "casu archive scan [--root dir] [--limit n] [--all] | ship <path> --name <slug> [--apply] | restore <slug> [--out path]"
+  },
+  {
+   "name": "queue",
+   "aliases": [],
+   "usage": "casu queue add|list|event|state|aging [--stale-days n]|mcp-tools"
+  },
+  {
+   "name": "shell-state",
+   "aliases": [],
+   "usage": "casu shell-state [--receipt] (casu-shell doctor/tx state, fast)"
+  },
+  {
+   "name": "errors",
+   "aliases": [],
+   "usage": "casu errors report --surface S --kind K --message M [--severity]|list|acknowledge --kind K|prune [--days n] [--apply]"
+  },
+  {
+   "name": "friction",
+   "aliases": [],
+   "usage": "casu friction list [--limit n]|count|review (casu-shell dogfood log)"
+  },
+  {
+   "name": "orient",
+   "aliases": [],
+   "usage": "casu orient [--task ...] [--path dir] (doctor/tx/conventions/kb/friction/next actions; casu-shell first-step prompt target)"
+  },
+  {
+   "name": "lifecycle",
+   "aliases": [],
+   "usage": "casu lifecycle list|stale [--apply-abort-empty]|jobs [run]|latency|exec-post --cwd D --command C --exit N --class K"
+  },
+  {
+   "name": "progress",
+   "aliases": [],
+   "usage": "casu progress report|list"
+  },
+  {
+   "name": "tx",
+   "aliases": [],
+   "usage": "casu tx open [--parent id|--shared-scope path]|do|turn|scope|close|abort|list|show|children|reconcile|summary"
+  },
+  {
+   "name": "shell",
+   "aliases": [],
+   "usage": "casu shell <tx-id>"
+  },
+  {
+   "name": "explain",
+   "aliases": [],
+   "usage": "casu explain [topic]"
+  },
+  {
+   "name": "workpath",
+   "aliases": [],
+   "usage": "casu workpath [name]"
+  },
+  {
+   "name": "index",
+   "aliases": [],
+   "usage": "casu index [dir]"
+  },
+  {
+   "name": "status",
+   "aliases": [],
+   "usage": "casu status"
+  },
+  {
+   "name": "doctor",
+   "aliases": [],
+   "usage": "casu doctor [project] [--no-dns]"
+  },
+  {
+   "name": "where",
+   "aliases": [],
+   "usage": "casu where <project|topic>"
+  },
+  {
+   "name": "panel",
+   "aliases": [],
+   "usage": "casu panel [port]"
+  },
+  {
+   "name": "examples",
+   "aliases": [],
+   "usage": "casu examples [verify] [--no-tests]"
+  },
+  {
+   "name": "intake",
+   "aliases": [],
+   "usage": "casu intake <type> <name>"
+  },
+  {
+   "name": "new",
+   "aliases": [
+    "scaffold"
+   ],
+   "usage": "casu new <type> <name> [--dir <path>] [--tier <tier>] [--dry-run]"
+  },
+  {
+   "name": "deploy",
+   "aliases": [],
+   "usage": "casu deploy <project> <dev|preview|prod> [--approved \"...\"] [--source <dir>] [--dry-run] | casu deploy rollback <project> [dev|preview]"
+  },
+  {
+   "name": "problems",
+   "aliases": [
+    "advisory"
+   ],
+   "usage": "casu problems|advisory [--no-live] [--limit N] [--project X]"
+  },
+  {
+   "name": "readme",
+   "aliases": [],
+   "usage": "casu readme|overrides|override <project> --reason <text> (kb readme-lint)"
+  },
+  {
+   "name": "audit",
+   "aliases": [],
+   "usage": "casu audit [host] [collectors]"
+  },
+  {
+   "name": "automation",
+   "aliases": [],
+   "usage": "casu automation"
+  },
+  {
+   "name": "publish-doctor",
+   "aliases": [],
+   "usage": "casu publish-doctor"
+  },
+  {
+   "name": "cloudzy",
+   "aliases": [
+    "migration",
+    "hosts"
+   ],
+   "usage": "casu cloudzy|migration|hosts [watch] [--no-live]"
+  },
+  {
+   "name": "canonical",
+   "aliases": [],
+   "usage": "casu canonical"
+  },
+  {
+   "name": "decide",
+   "aliases": [],
+   "usage": "casu decide <json>|--kind K --env dev|preview|prod [--tier T] [--live-failing] [--flipped] [--promotion dev->preview|preview->prod] [--approved] [--blockers N] [--resource heavy] [--rollback-declared]"
+  },
+  {
+   "name": "ssh",
+   "aliases": [],
+   "usage": "casu ssh <host> [-- cmd]|ensure|doctor|git-env"
+  },
+  {
+   "name": "dns",
+   "aliases": [],
+   "usage": "casu dns list|ensure|ensure-host|create|edit|delete|doctor [--zone Z] [--name N --type T --value V] [--id ID] [--force] [--apply] (dry-run default, kb dns)"
+  },
+  {
+   "name": "snapshot",
+   "aliases": [
+    "snapshots"
+   ],
+   "usage": "casu snapshot [dns|caddy|switches|all] [--out <dir>] [--no-resolve]"
+  },
+  {
+   "name": "export",
+   "aliases": [
+    "import"
+   ],
+   "usage": "casu export [--scope private|public] [--out <path>] [--retain N]; casu import <manifest> [--apply] [--force-diverged] [--no-embed]"
+  },
+  {
+   "name": "rag",
+   "aliases": [],
+   "usage": "casu rag index [--no-embed]|search <query> [--corpus casu|wiki|both] [--scope public|internal|private] [--limit N]|related <id>|node <id>|bootstrap [--topic X] [task...]|propose --cadence daily|weekly|monthly|doctor"
+  },
+  {
+   "name": "delegate",
+   "aliases": [
+    "delegates"
+   ],
+   "usage": "casu delegate list [--no-probe] (enumerate delegates + capabilities, kb delegates) | [status|doctor|ingest] [cloudzy|ec2|both] [--spot] [--no-refresh]"
+  },
+  {
+   "name": "lane",
+   "aliases": [
+    "lanes"
+   ],
+   "usage": "casu lane list|show <lane_id>|set <lane_id> --work <one line> [--blocked who:what] [--pending <decision>] [--properties a,b] (kb lanes)"
+  },
+  {
+   "name": "affect",
+   "aliases": [],
+   "usage": "casu affect [show|log|event|adjust|replay|import|baseline|doctor|shadow|config|set-mode|produce|publish|capture] (kb affect-state)"
+  },
+  {
+   "name": "spec",
+   "aliases": [],
+   "usage": "casu spec new <slug> [--title T] [--status proposed|ratified] [--dry-run] [--commit]|show <slug> [--provenance|--path]|list [--status S]|search <query>|doctor (kb spec)"
+  },
+  {
+   "name": "elicit",
+   "aliases": [],
+   "usage": "casu elicit list|doctor|create [--file F|-]|results <id>|close <id>|reopen <id> (kb elicit)"
+  },
+  {
+   "name": "vault",
+   "aliases": [],
+   "usage": "casu vault request|list|status <id>|wait <id>|doctor|pull-to-env <id>|widget <id> (kb vault)"
+  },
+  {
+   "name": "mcp",
+   "aliases": [],
+   "usage": "casu mcp list|doctor|scan|dismiss <project> --reason <text> (kb mcp)"
+  },
+  {
+   "name": "trackist",
+   "aliases": [],
+   "usage": "casu trackist"
+  },
+  {
+   "name": "go",
+   "aliases": [],
+   "usage": "casu go create <url> [--slug S] [--expires-at UNIX] | list [q] | doctor [--json] (kb go; list redacted, disable oz-session)"
+  },
+  {
+   "name": "paste",
+   "aliases": [],
+   "usage": "casu paste create [file|-] [--title T] [--lexer L] [--slug S] [--expires E] [--burn] | list | disable <id> | delete <id> | doctor [--json] (content never echoed; list/manage need manage scope)"
+  },
+  {
+   "name": "dashboard-grammar",
+   "aliases": [],
+   "usage": "casu dashboard-grammar health|doctor|list-components|diagnostics [--json] (canonical read surface; list/diagnostics need wiring token)"
+  },
+  {
+   "name": "relay",
+   "aliases": [],
+   "usage": "casu relay health|doctor|status [--online] [--json] (watcher heartbeat + optional relay list; token never printed)"
+  },
+  {
+   "name": "fetch",
+   "aliases": [],
+   "usage": "casu fetch submit <kind> <url> [--format <format>] [--lang <lang>] [--wait] [--instance <instance>]; casu fetch status <job_id> [--instance <instance>]; casu fetch result <job_id> [--out <out>] [--name <name>] [--instance <instance>]; casu fetch list [--no-probe] [--instance <instance>]; casu fetch doctor (kb fetch)"
+  },
+  {
+   "name": "tri-surface",
+   "aliases": [],
+   "usage": "casu tri-surface list|doctor (kb tri-surface; declared extensions + manifest freshness)"
+  },
+  {
+   "name": "estate",
+   "aliases": [],
+   "usage": "casu estate modules|doctor [--json] (one-process bun estate enumeration; manifests are source)"
+  },
+  {
+   "name": "triage",
+   "aliases": [],
+   "usage": "casu triage box|services|logs <unit>|doctor [--host ec2|cloudzy|both] (kb triage)"
+  },
+  {
+   "name": "conventions",
+   "aliases": [],
+   "usage": "casu conventions <task-type>...|list|list-entries|doctor|miss <entry-id> --surfaced yes|no [--task-type T] [--note ...]|misses (kb convention-surfacing)"
+  },
+  {
+   "name": "limits",
+   "aliases": [],
+   "usage": "casu limits list [--owner X] (browse only, spec infra-limits-interface)"
+  },
+  {
+   "name": "stores",
+   "aliases": [],
+   "usage": "casu stores [--no-live] [--write] [--project X]"
+  }
+ ],
+ "hooks": [
+  {
+   "id": "tx.open",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": false,
+   "budgetMs": 50
+  },
+  {
+   "id": "tx.turn",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": false,
+   "budgetMs": 50
+  },
+  {
+   "id": "tx.action",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": false,
+   "budgetMs": 50
+  },
+  {
+   "id": "tx.close-requested",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": false,
+   "budgetMs": 50
+  },
+  {
+   "id": "tx.sealed",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": false,
+   "budgetMs": 50
+  },
+  {
+   "id": "tx.abort",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": false,
+   "budgetMs": 50
+  },
+  {
+   "id": "tx.stale",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": false,
+   "budgetMs": 50
+  },
+  {
+   "id": "exec.pre",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": true,
+   "budgetMs": 50
+  },
+  {
+   "id": "exec.post",
+   "namespace": "core",
+   "kind": "hook",
+   "sync": false,
+   "budgetMs": 50
+  }
+ ],
+ "conditions": [
+  {
+   "id": "git.clean",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "reads": [
+    "cwd"
+   ]
+  },
+  {
+   "id": "git.pushed",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "reads": [
+    "cwd",
+    "exit"
+   ]
+  },
+  {
+   "id": "tests.green",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "reads": [
+    "testsGreen",
+    "tx",
+    "testCommand",
+    "cwd"
+   ]
+  },
+  {
+   "id": "endpoint.token",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "reads": [
+    "endpoint",
+    "tx"
+   ]
+  },
+  {
+   "id": "oz.eyeball",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "reads": [
+    "eyeball",
+    "tx"
+   ]
+  },
+  {
+   "id": "orient.receipt",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "reads": [
+    "orientReceipt"
+   ]
+  },
+  {
+   "id": "doctor.ok",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "reads": [
+    "doctor"
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "id": "surface-conventions",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "surfaces": true
+  },
+  {
+   "id": "record",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "surfaces": false
+  },
+  {
+   "id": "refuse",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "surfaces": true
+  },
+  {
+   "id": "seal-summary",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": true
+  },
+  {
+   "id": "rag-reindex",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": false
+  },
+  {
+   "id": "kb-gap",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": false
+  },
+  {
+   "id": "friction-review",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": false
+  },
+  {
+   "id": "propose-abort",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": true
+  }
+ ],
+ "conventions": [
+  {
+   "type": "deploy",
+   "count": 15
+  },
+  {
+   "type": "git",
+   "count": 9
+  },
+  {
+   "type": "ssh",
+   "count": 4
+  },
+  {
+   "type": "ui",
+   "count": 13
+  },
+  {
+   "type": "readme",
+   "count": 3
+  },
+  {
+   "type": "spec",
+   "count": 5
+  },
+  {
+   "type": "cron",
+   "count": 5
+  },
+  {
+   "type": "audio",
+   "count": 4
+  },
+  {
+   "type": "auth",
+   "count": 4
+  },
+  {
+   "type": "pet",
+   "count": 4
+  },
+  {
+   "type": "briefing",
+   "count": 6
+  },
+  {
+   "type": "send",
+   "count": 4
+  },
+  {
+   "type": "code",
+   "count": 75
+  },
+  {
+   "type": "direction",
+   "count": 28
+  },
+  {
+   "type": "destructive",
+   "count": 4
+  }
+ ],
+ "transitions": {
+  "classes": {
+   "deploy": {
+    "doc": "kb/conventions-deploy.md",
+    "state_changing": true
+   },
+   "dns": {
+    "doc": "kb/dns.md",
+    "state_changing": true
+   },
+   "git-push": {
+    "doc": "kb/conventions-git-ssh.md",
+    "state_changing": true
+   },
+   "read": {
+    "doc": "kb/conventions-process.md",
+    "state_changing": false
+   },
+   "rm": {
+    "doc": "kb/conventions-process.md",
+    "state_changing": true
+   },
+   "ssh": {
+    "doc": "kb/conventions-git-ssh.md",
+    "state_changing": true
+   },
+   "write": {
+    "doc": "kb/conventions-process.md",
+    "state_changing": true
+   }
+  },
+  "comment": "casu-shell transition table: command class x precondition state -> valid/invalid + doc. unknown class fails loud. red doctor invalid for state-changing classes.",
+  "default_valid": false,
+  "transitions": [
+   {
+    "class": "read",
+    "doctor": "*",
+    "tx": "*",
+    "valid": true
+   },
+   {
+    "class": "write",
+    "doctor": "ok",
+    "tx": "*",
+    "valid": true
+   },
+   {
+    "class": "write",
+    "doctor": "unknown",
+    "tx": "*",
+    "valid": true
+   },
+   {
+    "class": "write",
+    "doctor": "red",
+    "tx": "*",
+    "valid": false
+   },
+   {
+    "class": "git-push",
+    "doctor": "ok",
+    "tx": "open",
+    "valid": true
+   },
+   {
+    "class": "ssh",
+    "doctor": "ok",
+    "tx": "open",
+    "valid": true
+   },
+   {
+    "class": "deploy",
+    "doctor": "ok",
+    "tx": "open",
+    "valid": true
+   },
+   {
+    "class": "dns",
+    "doctor": "ok",
+    "tx": "open",
+    "valid": true
+   },
+   {
+    "class": "rm",
+    "doctor": "ok",
+    "tx": "open",
+    "valid": true
+   }
+  ],
+  "version": 1
+ }
+}
