@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-29T22:43:15.419Z",
+ "generated": "2026-12-29T22:48:34.415Z",
  "verbs": [
   {
    "name": "today",
@@ -434,7 +434,10 @@
    "cost": "shell-cheap",
    "reads": [
     "cwd"
-   ]
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
   },
   {
    "id": "git.pushed",
@@ -443,7 +446,10 @@
    "reads": [
     "cwd",
     "exit"
-   ]
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
   },
   {
    "id": "tests.green",
@@ -454,7 +460,10 @@
     "tx",
     "testCommand",
     "cwd"
-   ]
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
   },
   {
    "id": "endpoint.token",
@@ -463,7 +472,10 @@
    "reads": [
     "endpoint",
     "tx"
-   ]
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
   },
   {
    "id": "oz.eyeball",
@@ -472,7 +484,10 @@
    "reads": [
     "eyeball",
     "tx"
-   ]
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
   },
   {
    "id": "orient.receipt",
@@ -480,7 +495,10 @@
    "cost": "shell-cheap",
    "reads": [
     "orientReceipt"
-   ]
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
   },
   {
    "id": "doctor.ok",
@@ -488,7 +506,226 @@
    "cost": "shell-cheap",
    "reads": [
     "doctor"
-   ]
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "file.created",
+   "namespace": "file",
+   "cost": "shell-cheap",
+   "reads": [
+    "event",
+    "events"
+   ],
+   "params": [
+    "path",
+    "glob"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "file.modified",
+   "namespace": "file",
+   "cost": "shell-cheap",
+   "reads": [
+    "event",
+    "events"
+   ],
+   "params": [
+    "path",
+    "glob"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "file.deleted",
+   "namespace": "file",
+   "cost": "shell-cheap",
+   "reads": [
+    "event",
+    "events"
+   ],
+   "params": [
+    "path",
+    "glob"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "file.exists",
+   "namespace": "file",
+   "cost": "shell-cheap",
+   "reads": [
+    "cwd",
+    "event"
+   ],
+   "params": [
+    "path"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "file.contains",
+   "namespace": "file",
+   "cost": "shell-cheap",
+   "reads": [
+    "cwd",
+    "event"
+   ],
+   "params": [
+    "path",
+    "text"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "file.matches",
+   "namespace": "file",
+   "cost": "shell-cheap",
+   "reads": [
+    "cwd",
+    "event"
+   ],
+   "params": [
+    "path",
+    "pattern",
+    "target"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "git.branch",
+   "namespace": "git",
+   "cost": "shell-cheap",
+   "reads": [
+    "cwd"
+   ],
+   "params": [
+    "name",
+    "pattern"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "git.dirty-count",
+   "namespace": "git",
+   "cost": "shell-cheap",
+   "reads": [
+    "cwd"
+   ],
+   "params": [
+    "op",
+    "value",
+    "min",
+    "max"
+   ],
+   "comparison": true,
+   "fallback": false
+  },
+  {
+   "id": "time.after",
+   "namespace": "time",
+   "cost": "shell-cheap",
+   "reads": [
+    "now"
+   ],
+   "params": [
+    "at"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "time.before",
+   "namespace": "time",
+   "cost": "shell-cheap",
+   "reads": [
+    "now"
+   ],
+   "params": [
+    "at"
+   ],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "tx.age",
+   "namespace": "tx",
+   "cost": "shell-cheap",
+   "reads": [
+    "tx",
+    "now"
+   ],
+   "params": [
+    "op",
+    "value",
+    "min",
+    "max"
+   ],
+   "comparison": true,
+   "fallback": false
+  },
+  {
+   "id": "tx.actions-count",
+   "namespace": "tx",
+   "cost": "shell-cheap",
+   "reads": [
+    "tx"
+   ],
+   "params": [
+    "op",
+    "value",
+    "min",
+    "max"
+   ],
+   "comparison": true,
+   "fallback": false
+  },
+  {
+   "id": "condition.javascript",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "reads": [],
+   "params": [
+    "source",
+    "reads"
+   ],
+   "comparison": false,
+   "fallback": true
+  },
+  {
+   "id": "orient.not-received",
+   "namespace": "orient",
+   "cost": "shell-cheap",
+   "reads": [
+    "orientReceipt"
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
+  },
+  {
+   "id": "test.green",
+   "namespace": "test",
+   "cost": "daemon-async",
+   "reads": [
+    "testsGreen",
+    "tx",
+    "testCommand",
+    "cwd"
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false
   }
  ],
  "actions": [
@@ -496,49 +733,121 @@
    "id": "surface-conventions",
    "namespace": "core",
    "cost": "shell-cheap",
-   "surfaces": true
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
   },
   {
    "id": "record",
    "namespace": "core",
    "cost": "shell-cheap",
-   "surfaces": false
+   "surfaces": false,
+   "repair": false,
+   "fallback": false
   },
   {
    "id": "refuse",
    "namespace": "core",
    "cost": "shell-cheap",
-   "surfaces": true
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
   },
   {
    "id": "seal-summary",
    "namespace": "core",
    "cost": "daemon-async",
-   "surfaces": true
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
   },
   {
    "id": "rag-reindex",
    "namespace": "core",
    "cost": "daemon-async",
-   "surfaces": false
+   "surfaces": false,
+   "repair": false,
+   "fallback": false
   },
   {
    "id": "kb-gap",
    "namespace": "core",
    "cost": "daemon-async",
-   "surfaces": false
+   "surfaces": false,
+   "repair": false,
+   "fallback": false
   },
   {
    "id": "friction-review",
    "namespace": "core",
    "cost": "daemon-async",
-   "surfaces": false
+   "surfaces": false,
+   "repair": false,
+   "fallback": false
   },
   {
    "id": "propose-abort",
    "namespace": "core",
    "cost": "daemon-async",
-   "surfaces": true
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
+  },
+  {
+   "id": "surface",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
+  },
+  {
+   "id": "seal",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
+  },
+  {
+   "id": "reindex",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": false,
+   "repair": false,
+   "fallback": false
+  },
+  {
+   "id": "notify",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
+  },
+  {
+   "id": "repair",
+   "namespace": "core",
+   "cost": "daemon-async",
+   "surfaces": true,
+   "repair": true,
+   "fallback": false
+  },
+  {
+   "id": "inject-stdout",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
+  },
+  {
+   "id": "action.javascript",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "surfaces": true,
+   "repair": false,
+   "fallback": true
   }
  ],
  "conventions": [
@@ -693,5 +1002,24 @@
    }
   ],
   "version": 1
- }
+ },
+ "effects": [
+  "record",
+  "surface",
+  "notify",
+  "enqueue",
+  "repair"
+ ],
+ "globalBindings": [
+  "global.orient-receipt",
+  "global.doctor-ok",
+  "global.open-conventions",
+  "global.orient-inject",
+  "global.conventions-surface",
+  "global.exec-record",
+  "global.sealed-rag",
+  "global.sealed-kb-gap",
+  "global.sealed-friction",
+  "global.stale-propose"
+ ]
 }
