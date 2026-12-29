@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-29T23:38:06.177Z",
+ "generated": "2026-12-29T23:43:30.577Z",
  "verbs": [
   {
    "name": "today",
@@ -114,7 +114,7 @@
   {
    "name": "lifecycle",
    "aliases": [],
-   "usage": "casu lifecycle list|stale [--apply-abort-empty]|jobs [run]|latency|exec-post --cwd D --command C --exit N --class K"
+   "usage": "casu lifecycle list|stale [--apply-abort-empty]|jobs [run]|tick [--days N]|latency|exec-pre --class K --command C [--doctor D] [--state-changing] [--orient-receipt] [--session ID]|exec-post --cwd D --command C --exit N --class K"
   },
   {
    "name": "progress",
@@ -371,7 +371,8 @@
   "tx.abort",
   "tx.stale",
   "exec.pre",
-  "exec.post"
+  "exec.post",
+  "time.tick"
  ],
  "conditions": [
   {
@@ -764,7 +765,8 @@
     "tx.abort",
     "tx.stale",
     "exec.pre",
-    "exec.post"
+    "exec.post",
+    "time.tick"
    ]
   },
   {
@@ -788,7 +790,8 @@
     "tx.abort",
     "tx.stale",
     "exec.pre",
-    "exec.post"
+    "exec.post",
+    "time.tick"
    ]
   },
   {
@@ -855,7 +858,8 @@
     "tx.abort",
     "tx.stale",
     "exec.pre",
-    "exec.post"
+    "exec.post",
+    "time.tick"
    ]
   },
   {
@@ -891,6 +895,156 @@
     "exec.post",
     "tx.close-requested"
    ]
+  },
+  {
+   "id": "lifecycle.queue-depth",
+   "namespace": "lifecycle",
+   "cost": "shell-cheap",
+   "reads": [
+    "queueDepth",
+    "jobs"
+   ],
+   "params": [
+    "op",
+    "value",
+    "min",
+    "max"
+   ],
+   "comparison": true,
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "tx.sealed",
+    "time.tick"
+   ]
+  },
+  {
+   "id": "endpoint.verify",
+   "namespace": "endpoint",
+   "cost": "daemon-async",
+   "reads": [
+    "endpointVerify",
+    "verify",
+    "tx",
+    "property",
+    "endpoint",
+    "fetchEndpoint"
+   ],
+   "params": [
+    "url",
+    "urls",
+    "checks",
+    "contains",
+    "token",
+    "status",
+    "timeoutSec"
+   ],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.post",
+    "tx.close-requested",
+    "tx.sealed",
+    "time.tick"
+   ]
+  },
+  {
+   "id": "deploy.head-drift",
+   "namespace": "deploy",
+   "cost": "daemon-async",
+   "reads": [
+    "deploy",
+    "tx",
+    "endpoint",
+    "cwd",
+    "head",
+    "expectedHead",
+    "fetchEndpoint"
+   ],
+   "params": [
+    "url",
+    "head",
+    "expectedHead",
+    "timeoutSec"
+   ],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.post",
+    "tx.close-requested",
+    "tx.sealed",
+    "time.tick"
+   ]
+  },
+  {
+   "id": "generated.stale",
+   "namespace": "generated",
+   "cost": "shell-cheap",
+   "reads": [
+    "generated",
+    "tx",
+    "cwd"
+   ],
+   "params": [
+    "pairs"
+   ],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.post",
+    "tx.close-requested"
+   ]
+  },
+  {
+   "id": "secret.scan-clean",
+   "namespace": "secret",
+   "cost": "shell-cheap",
+   "reads": [
+    "cwd",
+    "secretText"
+   ],
+   "params": [
+    "text",
+    "maxBytes"
+   ],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "exec.pre",
+    "tx.close-requested"
+   ]
+  },
+  {
+   "id": "expiry.within",
+   "namespace": "expiry",
+   "cost": "shell-cheap",
+   "reads": [
+    "expiries",
+    "tx",
+    "now",
+    "expiryDays",
+    "expiryBaselinePath"
+   ],
+   "params": [
+    "days",
+    "at",
+    "expiry",
+    "id",
+    "entries",
+    "expiries",
+    "includeExpired"
+   ],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "time.tick"
+   ]
   }
  ],
  "actions": [
@@ -900,7 +1054,8 @@
    "cost": "shell-cheap",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "record",
@@ -908,7 +1063,8 @@
    "cost": "shell-cheap",
    "surfaces": false,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "refuse",
@@ -916,7 +1072,8 @@
    "cost": "shell-cheap",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "seal-summary",
@@ -924,7 +1081,8 @@
    "cost": "daemon-async",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "rag-reindex",
@@ -932,7 +1090,8 @@
    "cost": "daemon-async",
    "surfaces": false,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "kb-gap",
@@ -940,7 +1099,8 @@
    "cost": "daemon-async",
    "surfaces": false,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "friction-review",
@@ -948,7 +1108,8 @@
    "cost": "daemon-async",
    "surfaces": false,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "propose-abort",
@@ -956,7 +1117,8 @@
    "cost": "daemon-async",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "surface",
@@ -964,7 +1126,8 @@
    "cost": "shell-cheap",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "seal",
@@ -972,7 +1135,8 @@
    "cost": "daemon-async",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "reindex",
@@ -980,7 +1144,8 @@
    "cost": "daemon-async",
    "surfaces": false,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "notify",
@@ -988,7 +1153,8 @@
    "cost": "daemon-async",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "repair",
@@ -996,7 +1162,8 @@
    "cost": "daemon-async",
    "surfaces": true,
    "repair": true,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "inject-stdout",
@@ -1004,7 +1171,8 @@
    "cost": "shell-cheap",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "action.javascript",
@@ -1012,7 +1180,8 @@
    "cost": "shell-cheap",
    "surfaces": true,
    "repair": false,
-   "fallback": true
+   "fallback": true,
+   "cancels": false
   },
   {
    "id": "git.auto-commit",
@@ -1020,7 +1189,44 @@
    "cost": "daemon-async",
    "surfaces": true,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
+  },
+  {
+   "id": "lifecycle.jobs-drain",
+   "namespace": "lifecycle",
+   "cost": "daemon-async",
+   "surfaces": false,
+   "repair": false,
+   "fallback": false,
+   "cancels": false
+  },
+  {
+   "id": "generated.regen",
+   "namespace": "generated",
+   "cost": "daemon-async",
+   "surfaces": true,
+   "repair": false,
+   "fallback": false,
+   "cancels": false
+  },
+  {
+   "id": "secret.scan",
+   "namespace": "secret",
+   "cost": "shell-cheap",
+   "surfaces": true,
+   "repair": false,
+   "fallback": false,
+   "cancels": false
+  },
+  {
+   "id": "deploy.verify-live",
+   "namespace": "deploy",
+   "cost": "daemon-async",
+   "surfaces": true,
+   "repair": false,
+   "fallback": false,
+   "cancels": false
   },
   {
    "id": "allow",
@@ -1028,7 +1234,26 @@
    "cost": "shell-cheap",
    "surfaces": false,
    "repair": false,
-   "fallback": false
+   "fallback": false,
+   "cancels": false
+  },
+  {
+   "id": "action.noop",
+   "namespace": "action",
+   "cost": "shell-cheap",
+   "surfaces": false,
+   "repair": false,
+   "fallback": false,
+   "cancels": true
+  },
+  {
+   "id": "noop",
+   "namespace": "action",
+   "cost": "shell-cheap",
+   "surfaces": false,
+   "repair": false,
+   "fallback": false,
+   "cancels": true
   }
  ],
  "conventions": [
@@ -1635,6 +1860,7 @@
   "transition.deploy",
   "transition.dns",
   "transition.rm",
+  "global.secret-scan-push",
   "global.open-conventions",
   "global.orient-inject",
   "global.conventions-surface",
@@ -1642,7 +1868,11 @@
   "global.sealed-rag",
   "global.sealed-kb-gap",
   "global.sealed-friction",
-  "global.stale-propose"
+  "global.stale-propose",
+  "global.sealed-jobs-drain",
+  "global.open-jobs-drain",
+  "global.tick-jobs-drain",
+  "global.tick-expiry"
  ],
  "transitionBindings": [
   "transition.read",
