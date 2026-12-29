@@ -21,15 +21,18 @@ svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);
 code{background:#000;padding:2px 6px;border-radius:4px;word-break:break-all}
 a{color:var(--acc3)} .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid var(--line);padding:5px;text-align:left}
+details{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}summary{cursor:pointer;font-weight:600;padding:4px 0}
+.pager{display:flex;gap:8px;align-items:center;margin:8px 0}.pager .pos{color:var(--mut);font-size:12px}
+.pager button[disabled]{opacity:.4;cursor:default}
 </style></head><body>
 <header><h1>casu explorer</h1><div class="sub">graphical map of casu: verbs, hooks, conditions, actions, conventions, transitions. click a node. shape + label, never color alone. data generated from live registries <span id="gen"></span>.</div></header>
 <main>
 <div>
-<section aria-label="graph"><input type=search id=q placeholder="search nodes…" aria-label="search nodes">
+<section aria-label="graph"><details open><summary>graph</summary><input type=search id=q placeholder="search nodes…" aria-label="search nodes">
 <div class=chips id=filters></div><svg id=graph viewBox="0 0 720 460" role=list aria-label="casu graph"></svg>
-<div class=sub>○ verb · ◆ hook · ▲ condition · ■ action · ⬠ convention type · edges: lifecycle flow + verb→domain</div></section>
+<div class=sub>○ verb · ◆ hook · ▲ condition · ■ action · ⬠ convention type · edges: lifecycle flow + verb→domain</div></details></section>
 <section aria-label="panels"><h2>panels</h2><div id=panels></div></section>
-<section aria-label="transitions"><h2>transition table</h2><div id=trans></div></section>
+<section aria-label="transitions"><details><summary>transition table</summary><div id=trans></div></details></section>
 </div>
 <section id=detail aria-live=polite><h2>detail</h2><p class=sub>select a node.</p></section>
 </main>
@@ -82,17 +85,40 @@ fetch("/assets/data.json").then(r=>r.json()).then(d=>{
  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f;
   document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));draw();});
  $("#q").oninput=draw;draw();
- const panel=(t,items)=>`<h3>${t} (${items.length})</h3><div class=grid>${items.map(n=>
-   `<button class=card data-n="${n.id}"><b>${shapes[n.kind]} ${n.label}</b><span class=tag>${n.desc||""}</span></button>`).join("")}</div>`;
- $("#panels").innerHTML=panel("hooks ◆",nodes.filter(n=>n.kind==="hook"))
-  +panel("conditions ▲",nodes.filter(n=>n.kind==="condition"))
-  +panel("actions ■",nodes.filter(n=>n.kind==="action"))
-  +panel("conventions ⬠",nodes.filter(n=>n.kind==="convention"))
-  +panel("verbs ○",nodes.filter(n=>n.kind==="verb"));
- document.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>detail(nodes.find(n=>n.id===b.dataset.n)));
- $("#trans").innerHTML=`<table><tr><th>class</th><th>doctor</th><th>tx</th><th>valid</th></tr>${
-  d.transitions.transitions.map(t=>`<tr><td>${t.class}</td><td>${t.doctor}</td><td>${t.tx}</td><td>${t.valid?"✓ valid":"✗ invalid"}</td></tr>`).join("")}</table>
-  <p class=sub>default invalid, unknown class fails loud. doctor/friction live in toy: <code>casu doctor</code> · <code>casu friction list</code></p>`;
+ const PAGE=12,pages={};
+ const panel=(key,t,items,open)=>{const total=Math.max(1,Math.ceil(items.length/PAGE));
+  pages[key]=Math.min(pages[key]||0,total-1);const p=pages[key];
+  const slice=items.slice(p*PAGE,(p+1)*PAGE);
+  return `<details ${open?"open":""} data-panel="${key}"><summary>${t} (${items.length})</summary>
+  <div class=grid>${slice.map(n=>
+   `<button class=card data-n="${n.id}"><b>${shapes[n.kind]} ${n.label}</b><span class=tag>${n.desc||""}</span></button>`).join("")}</div>
+  ${total>1?`<div class=pager><button data-page="${key}:-1" ${p===0?"disabled":""}>← prev</button>
+   <span class=pos>page ${p+1} / ${total}</span>
+   <button data-page="${key}:1" ${p>=total-1?"disabled":""}>next →</button></div>`:""}</details>`;};
+ const renderPanels=()=>{
+  const openState={};document.querySelectorAll("[data-panel]").forEach(e=>openState[e.dataset.panel]=e.open);
+  $("#panels").innerHTML=panel("hook","hooks ◆",nodes.filter(n=>n.kind==="hook"),openState.hook??true)
+   +panel("condition","conditions ▲",nodes.filter(n=>n.kind==="condition"),openState.condition)
+   +panel("action","actions ■",nodes.filter(n=>n.kind==="action"),openState.action)
+   +panel("convention","conventions ⬠",nodes.filter(n=>n.kind==="convention"),openState.convention)
+   +panel("verb","verbs ○",nodes.filter(n=>n.kind==="verb"),openState.verb);
+  document.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>detail(nodes.find(n=>n.id===b.dataset.n)));
+  document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{
+   const[key,dir]=b.dataset.page.split(":");pages[key]=(pages[key]||0)+Number(dir);renderPanels();});};
+ renderPanels();
+ let transPage=0;const TPAGE=10,trans=d.transitions.transitions;
+ const renderTrans=()=>{const total=Math.max(1,Math.ceil(trans.length/TPAGE));
+  transPage=Math.min(Math.max(transPage,0),total-1);
+  $("#trans").innerHTML=`<table><tr><th>class</th><th>doctor</th><th>tx</th><th>valid</th></tr>${
+   trans.slice(transPage*TPAGE,(transPage+1)*TPAGE).map(t=>`<tr><td>${t.class}</td><td>${t.doctor}</td><td>${t.tx}</td><td>${t.valid?"✓ valid":"✗ invalid"}</td></tr>`).join("")}</table>
+   ${total>1?`<div class=pager><button id=trans-prev ${transPage===0?"disabled":""}>← prev</button>
+    <span class=pos>page ${transPage+1} / ${total} · ${trans.length} rows</span>
+    <button id=trans-next ${transPage>=total-1?"disabled":""}>next →</button></div>`:""}
+   <p class=sub>default invalid, unknown class fails loud. doctor/friction live in toy: <code>casu doctor</code> · <code>casu friction list</code></p>`;
+  const pv=$("#trans-prev"),nx=$("#trans-next");
+  if(pv)pv.onclick=()=>{transPage--;renderTrans();};
+  if(nx)nx.onclick=()=>{transPage++;renderTrans();};};
+ renderTrans();
  detail(nodes.find(n=>n.id==="hook:exec.pre"));
 });
 </script></body></html>
