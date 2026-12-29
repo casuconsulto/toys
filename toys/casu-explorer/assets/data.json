@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-29T23:21:51.720Z",
+ "generated": "2026-12-29T23:38:06.177Z",
  "verbs": [
   {
    "name": "today",
@@ -363,69 +363,15 @@
   }
  ],
  "hooks": [
-  {
-   "id": "tx.open",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": false,
-   "budgetMs": 50
-  },
-  {
-   "id": "tx.turn",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": false,
-   "budgetMs": 50
-  },
-  {
-   "id": "tx.action",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": false,
-   "budgetMs": 50
-  },
-  {
-   "id": "tx.close-requested",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": false,
-   "budgetMs": 50
-  },
-  {
-   "id": "tx.sealed",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": false,
-   "budgetMs": 50
-  },
-  {
-   "id": "tx.abort",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": false,
-   "budgetMs": 50
-  },
-  {
-   "id": "tx.stale",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": false,
-   "budgetMs": 50
-  },
-  {
-   "id": "exec.pre",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": true,
-   "budgetMs": 50
-  },
-  {
-   "id": "exec.post",
-   "namespace": "core",
-   "kind": "hook",
-   "sync": false,
-   "budgetMs": 50
-  }
+  "tx.open",
+  "tx.turn",
+  "tx.action",
+  "tx.close-requested",
+  "tx.sealed",
+  "tx.abort",
+  "tx.stale",
+  "exec.pre",
+  "exec.post"
  ],
  "conditions": [
   {
@@ -548,6 +494,88 @@
     "tx.open",
     "exec.pre",
     "tx.close-requested"
+   ]
+  },
+  {
+   "id": "doctor.red",
+   "namespace": "doctor",
+   "cost": "shell-cheap",
+   "reads": [
+    "doctor"
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "exec.pre",
+    "tx.close-requested"
+   ]
+  },
+  {
+   "id": "tx.open",
+   "namespace": "tx",
+   "cost": "shell-cheap",
+   "reads": [
+    "txState",
+    "tx"
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "exec.pre",
+    "tx.turn",
+    "tx.close-requested"
+   ]
+  },
+  {
+   "id": "command.class",
+   "namespace": "command",
+   "cost": "shell-cheap",
+   "reads": [
+    "class"
+   ],
+   "params": [
+    "name",
+    "names"
+   ],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "exec.pre",
+    "exec.post"
+   ]
+  },
+  {
+   "id": "command.state-changing",
+   "namespace": "command",
+   "cost": "shell-cheap",
+   "reads": [
+    "class",
+    "stateChanging"
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "exec.pre",
+    "exec.post"
+   ]
+  },
+  {
+   "id": "command.destructive",
+   "namespace": "command",
+   "cost": "shell-cheap",
+   "reads": [
+    "class"
+   ],
+   "params": [],
+   "comparison": false,
+   "fallback": false,
+   "applicableHooks": [
+    "exec.pre",
+    "exec.post"
    ]
   },
   {
@@ -985,6 +1013,22 @@
    "surfaces": true,
    "repair": false,
    "fallback": true
+  },
+  {
+   "id": "git.auto-commit",
+   "namespace": "git",
+   "cost": "daemon-async",
+   "surfaces": true,
+   "repair": false,
+   "fallback": false
+  },
+  {
+   "id": "allow",
+   "namespace": "core",
+   "cost": "shell-cheap",
+   "surfaces": false,
+   "repair": false,
+   "fallback": false
   }
  ],
  "conventions": [
@@ -1050,95 +1094,528 @@
   }
  ],
  "transitions": {
+  "version": 2,
+  "generated": true,
+  "comment": "generated from exec.pre lifecycle bindings (tx-lifecycle.js TRANSITION_BINDINGS + global orient/doctor/destructive); do not hand-edit. unknown class fails loud.",
   "classes": {
-   "deploy": {
-    "doc": "kb/conventions-deploy.md",
-    "state_changing": true
-   },
-   "dns": {
-    "doc": "kb/dns.md",
-    "state_changing": true
-   },
-   "git-push": {
-    "doc": "kb/conventions-git-ssh.md",
-    "state_changing": true
-   },
    "read": {
-    "doc": "kb/conventions-process.md",
-    "state_changing": false
-   },
-   "rm": {
-    "doc": "kb/conventions-process.md",
-    "state_changing": true
-   },
-   "ssh": {
-    "doc": "kb/conventions-git-ssh.md",
-    "state_changing": true
+    "state_changing": false,
+    "doc": "kb/conventions-process.md"
    },
    "write": {
+    "state_changing": true,
+    "doc": "kb/conventions-process.md"
+   },
+   "git-push": {
+    "state_changing": true,
+    "doc": "kb/conventions-git-ssh.md",
+    "requiresTx": true
+   },
+   "ssh": {
+    "state_changing": true,
+    "doc": "kb/conventions-git-ssh.md",
+    "requiresTx": true
+   },
+   "deploy": {
+    "state_changing": true,
+    "doc": "kb/conventions-deploy.md",
+    "requiresTx": true
+   },
+   "dns": {
+    "state_changing": true,
+    "doc": "kb/dns.md",
+    "requiresTx": true
+   },
+   "rm": {
+    "state_changing": true,
     "doc": "kb/conventions-process.md",
-    "state_changing": true
+    "requiresTx": true,
+    "destructive": true
    }
   },
-  "comment": "casu-shell transition table: command class x precondition state -> valid/invalid + doc. unknown class fails loud. red doctor invalid for state-changing classes.",
   "default_valid": false,
+  "bindings": [
+   {
+    "id": "transition.read",
+    "hook": "exec.pre",
+    "class": "read",
+    "conditions": [
+     {
+      "id": "command.class",
+      "params": {
+       "name": "read"
+      }
+     }
+    ],
+    "action": "allow",
+    "doc": "kb/conventions-process.md",
+    "requires_doctor": "*",
+    "requires_tx": "*"
+   },
+   {
+    "id": "transition.write",
+    "hook": "exec.pre",
+    "class": "write",
+    "conditions": [
+     {
+      "all": [
+       {
+        "id": "command.class",
+        "params": {
+         "name": "write"
+        }
+       },
+       "doctor.red"
+      ]
+     }
+    ],
+    "action": "refuse",
+    "doc": "kb/conventions-process.md",
+    "requires_doctor": "not-red",
+    "requires_tx": "*"
+   },
+   {
+    "id": "transition.git-push",
+    "hook": "exec.pre",
+    "class": "git-push",
+    "conditions": [
+     {
+      "all": [
+       {
+        "id": "command.class",
+        "params": {
+         "name": "git-push"
+        }
+       },
+       {
+        "not": {
+         "all": [
+          "doctor.ok",
+          "tx.open"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "action": "refuse",
+    "doc": "kb/conventions-git-ssh.md",
+    "requires_doctor": "ok",
+    "requires_tx": "open"
+   },
+   {
+    "id": "transition.ssh",
+    "hook": "exec.pre",
+    "class": "ssh",
+    "conditions": [
+     {
+      "all": [
+       {
+        "id": "command.class",
+        "params": {
+         "name": "ssh"
+        }
+       },
+       {
+        "not": {
+         "all": [
+          "doctor.ok",
+          "tx.open"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "action": "refuse",
+    "doc": "kb/conventions-git-ssh.md",
+    "requires_doctor": "ok",
+    "requires_tx": "open"
+   },
+   {
+    "id": "transition.deploy",
+    "hook": "exec.pre",
+    "class": "deploy",
+    "conditions": [
+     {
+      "all": [
+       {
+        "id": "command.class",
+        "params": {
+         "name": "deploy"
+        }
+       },
+       {
+        "not": {
+         "all": [
+          "doctor.ok",
+          "tx.open"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "action": "refuse",
+    "doc": "kb/conventions-deploy.md",
+    "requires_doctor": "ok",
+    "requires_tx": "open"
+   },
+   {
+    "id": "transition.dns",
+    "hook": "exec.pre",
+    "class": "dns",
+    "conditions": [
+     {
+      "all": [
+       {
+        "id": "command.class",
+        "params": {
+         "name": "dns"
+        }
+       },
+       {
+        "not": {
+         "all": [
+          "doctor.ok",
+          "tx.open"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "action": "refuse",
+    "doc": "kb/dns.md",
+    "requires_doctor": "ok",
+    "requires_tx": "open"
+   },
+   {
+    "id": "transition.rm",
+    "hook": "exec.pre",
+    "class": "rm",
+    "conditions": [
+     {
+      "all": [
+       {
+        "id": "command.class",
+        "params": {
+         "name": "rm"
+        }
+       },
+       {
+        "not": {
+         "all": [
+          "doctor.ok",
+          "tx.open"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "action": "refuse",
+    "doc": "kb/conventions-process.md",
+    "requires_doctor": "ok",
+    "requires_tx": "open"
+   }
+  ],
   "transitions": [
    {
     "class": "read",
-    "doctor": "*",
-    "tx": "*",
-    "valid": true
+    "doctor": "ok",
+    "tx": "open",
+    "valid": true,
+    "binding": "transition.read"
+   },
+   {
+    "class": "read",
+    "doctor": "ok",
+    "tx": "closed",
+    "valid": true,
+    "binding": "transition.read"
+   },
+   {
+    "class": "read",
+    "doctor": "unknown",
+    "tx": "open",
+    "valid": true,
+    "binding": "transition.read"
+   },
+   {
+    "class": "read",
+    "doctor": "unknown",
+    "tx": "closed",
+    "valid": true,
+    "binding": "transition.read"
+   },
+   {
+    "class": "read",
+    "doctor": "red",
+    "tx": "open",
+    "valid": true,
+    "binding": "transition.read"
+   },
+   {
+    "class": "read",
+    "doctor": "red",
+    "tx": "closed",
+    "valid": true,
+    "binding": "transition.read"
    },
    {
     "class": "write",
     "doctor": "ok",
-    "tx": "*",
-    "valid": true
+    "tx": "open",
+    "valid": true,
+    "binding": "transition.write"
+   },
+   {
+    "class": "write",
+    "doctor": "ok",
+    "tx": "closed",
+    "valid": true,
+    "binding": "transition.write"
    },
    {
     "class": "write",
     "doctor": "unknown",
-    "tx": "*",
-    "valid": true
+    "tx": "open",
+    "valid": true,
+    "binding": "transition.write"
+   },
+   {
+    "class": "write",
+    "doctor": "unknown",
+    "tx": "closed",
+    "valid": true,
+    "binding": "transition.write"
    },
    {
     "class": "write",
     "doctor": "red",
-    "tx": "*",
-    "valid": false
+    "tx": "open",
+    "valid": false,
+    "binding": "global.doctor-ok"
+   },
+   {
+    "class": "write",
+    "doctor": "red",
+    "tx": "closed",
+    "valid": false,
+    "binding": "global.doctor-ok"
    },
    {
     "class": "git-push",
     "doctor": "ok",
     "tx": "open",
-    "valid": true
+    "valid": true,
+    "binding": "transition.git-push"
+   },
+   {
+    "class": "git-push",
+    "doctor": "ok",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.git-push"
+   },
+   {
+    "class": "git-push",
+    "doctor": "unknown",
+    "tx": "open",
+    "valid": false,
+    "binding": "transition.git-push"
+   },
+   {
+    "class": "git-push",
+    "doctor": "unknown",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.git-push"
+   },
+   {
+    "class": "git-push",
+    "doctor": "red",
+    "tx": "open",
+    "valid": false,
+    "binding": "global.doctor-ok"
+   },
+   {
+    "class": "git-push",
+    "doctor": "red",
+    "tx": "closed",
+    "valid": false,
+    "binding": "global.doctor-ok"
    },
    {
     "class": "ssh",
     "doctor": "ok",
     "tx": "open",
-    "valid": true
+    "valid": true,
+    "binding": "transition.ssh"
+   },
+   {
+    "class": "ssh",
+    "doctor": "ok",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.ssh"
+   },
+   {
+    "class": "ssh",
+    "doctor": "unknown",
+    "tx": "open",
+    "valid": false,
+    "binding": "transition.ssh"
+   },
+   {
+    "class": "ssh",
+    "doctor": "unknown",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.ssh"
+   },
+   {
+    "class": "ssh",
+    "doctor": "red",
+    "tx": "open",
+    "valid": false,
+    "binding": "global.doctor-ok"
+   },
+   {
+    "class": "ssh",
+    "doctor": "red",
+    "tx": "closed",
+    "valid": false,
+    "binding": "global.doctor-ok"
    },
    {
     "class": "deploy",
     "doctor": "ok",
     "tx": "open",
-    "valid": true
+    "valid": true,
+    "binding": "transition.deploy"
+   },
+   {
+    "class": "deploy",
+    "doctor": "ok",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.deploy"
+   },
+   {
+    "class": "deploy",
+    "doctor": "unknown",
+    "tx": "open",
+    "valid": false,
+    "binding": "transition.deploy"
+   },
+   {
+    "class": "deploy",
+    "doctor": "unknown",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.deploy"
+   },
+   {
+    "class": "deploy",
+    "doctor": "red",
+    "tx": "open",
+    "valid": false,
+    "binding": "global.doctor-ok"
+   },
+   {
+    "class": "deploy",
+    "doctor": "red",
+    "tx": "closed",
+    "valid": false,
+    "binding": "global.doctor-ok"
    },
    {
     "class": "dns",
     "doctor": "ok",
     "tx": "open",
-    "valid": true
+    "valid": true,
+    "binding": "transition.dns"
+   },
+   {
+    "class": "dns",
+    "doctor": "ok",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.dns"
+   },
+   {
+    "class": "dns",
+    "doctor": "unknown",
+    "tx": "open",
+    "valid": false,
+    "binding": "transition.dns"
+   },
+   {
+    "class": "dns",
+    "doctor": "unknown",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.dns"
+   },
+   {
+    "class": "dns",
+    "doctor": "red",
+    "tx": "open",
+    "valid": false,
+    "binding": "global.doctor-ok"
+   },
+   {
+    "class": "dns",
+    "doctor": "red",
+    "tx": "closed",
+    "valid": false,
+    "binding": "global.doctor-ok"
    },
    {
     "class": "rm",
     "doctor": "ok",
     "tx": "open",
-    "valid": true
+    "valid": true,
+    "binding": "transition.rm"
+   },
+   {
+    "class": "rm",
+    "doctor": "ok",
+    "tx": "closed",
+    "valid": false,
+    "binding": "transition.rm"
+   },
+   {
+    "class": "rm",
+    "doctor": "unknown",
+    "tx": "open",
+    "valid": false,
+    "binding": "global.destructive-verify"
+   },
+   {
+    "class": "rm",
+    "doctor": "unknown",
+    "tx": "closed",
+    "valid": false,
+    "binding": "global.destructive-verify"
+   },
+   {
+    "class": "rm",
+    "doctor": "red",
+    "tx": "open",
+    "valid": false,
+    "binding": "global.doctor-ok"
+   },
+   {
+    "class": "rm",
+    "doctor": "red",
+    "tx": "closed",
+    "valid": false,
+    "binding": "global.doctor-ok"
    }
-  ],
-  "version": 1
+  ]
  },
  "effects": [
   "record",
@@ -1150,6 +1627,14 @@
  "globalBindings": [
   "global.orient-receipt",
   "global.doctor-ok",
+  "global.destructive-verify",
+  "transition.read",
+  "transition.write",
+  "transition.git-push",
+  "transition.ssh",
+  "transition.deploy",
+  "transition.dns",
+  "transition.rm",
   "global.open-conventions",
   "global.orient-inject",
   "global.conventions-surface",
@@ -1158,5 +1643,14 @@
   "global.sealed-kb-gap",
   "global.sealed-friction",
   "global.stale-propose"
+ ],
+ "transitionBindings": [
+  "transition.read",
+  "transition.write",
+  "transition.git-push",
+  "transition.ssh",
+  "transition.deploy",
+  "transition.dns",
+  "transition.rm"
  ]
 }

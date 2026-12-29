@@ -32,7 +32,7 @@ details{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:
 <div class=chips id=filters></div><svg id=graph viewBox="0 0 720 460" role=list aria-label="casu graph"></svg>
 <div class=sub>○ verb · ◆ hook · ▲ condition · ■ action · ⬠ convention type · edges: lifecycle flow + verb→domain</div></details></section>
 <section aria-label="panels"><h2>panels</h2><div id=panels></div></section>
-<section aria-label="transitions"><details><summary>transition table</summary><div id=trans></div></details></section>
+<section aria-label="transitions"><details><summary>transition bindings (generated table)</summary><div id=trans></div></details></section>
 </div>
 <section id=detail aria-live=polite><h2>detail</h2><p class=sub>select a node.</p></section>
 </main>
@@ -114,7 +114,7 @@ fetch("/assets/data.json").then(r=>r.json()).then(d=>{
    ${total>1?`<div class=pager><button id=trans-prev ${transPage===0?"disabled":""}>← prev</button>
     <span class=pos>page ${transPage+1} / ${total} · ${trans.length} rows</span>
     <button id=trans-next ${transPage>=total-1?"disabled":""}>next →</button></div>`:""}
-   <p class=sub>default invalid, unknown class fails loud. doctor/friction live in toy: <code>casu doctor</code> · <code>casu friction list</code></p>`;
+   <p class=sub>generated from exec.pre hook × conditions × refuse/allow bindings; default invalid, unknown class fails loud. doctor/friction live in toy: <code>casu doctor</code> · <code>casu friction list</code></p>`;
   const pv=$("#trans-prev"),nx=$("#trans-next");
   if(pv)pv.onclick=()=>{transPage--;renderTrans();};
   if(nx)nx.onclick=()=>{transPage++;renderTrans();};};
