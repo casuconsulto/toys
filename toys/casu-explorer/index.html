@@ -77,7 +77,7 @@ fetch("/assets/data.json").then(r=>r.json()).then(d=>{
  $("#gen").textContent=d.generated.slice(0,10);
  nodes=[...d.verbs.map(v=>({id:"verb:"+v.name,kind:"verb",label:v.name,desc:v.usage,meta:v})),
   ...d.hooks.map(h=>({id:"hook:"+h.id,kind:"hook",label:h.id,desc:h.sync?"synchronous, may refuse":"recorded, silent by default",meta:h})),
-  ...d.conditions.map(c=>({id:"condition:"+c.id,kind:"condition",label:c.id,desc:"predicate, "+c.cost,meta:c})),
+  ...d.conditions.map(c=>({id:"condition:"+c.id,kind:"condition",label:c.id,desc:"predicate, "+c.cost+" · hooks: "+(c.applicableHooks||[]).join(", "),meta:c})),
   ...d.actions.map(a=>({id:"action:"+a.id,kind:"action",label:a.id,desc:a.surfaces?"surfaces text":"silent",meta:a})),
   ...d.conventions.map(c=>({id:"convention:"+c.type,kind:"convention",label:c.type,desc:c.count+" convention entries",meta:c}))];
  $("#filters").innerHTML=["all","verb","hook","condition","action","convention"].map(k=>

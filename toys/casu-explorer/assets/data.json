@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-29T22:48:34.415Z",
+ "generated": "2026-12-29T23:21:51.720Z",
  "verbs": [
   {
    "name": "today",
@@ -437,7 +437,14 @@
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "exec.pre",
+    "exec.post",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "git.pushed",
@@ -449,7 +456,11 @@
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "exec.post",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "tests.green",
@@ -463,7 +474,12 @@
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.post",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "endpoint.token",
@@ -475,7 +491,13 @@
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.post",
+    "tx.close-requested",
+    "tx.sealed"
+   ]
   },
   {
    "id": "oz.eyeball",
@@ -487,18 +509,30 @@
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "tx.close-requested",
+    "tx.sealed"
+   ]
   },
   {
    "id": "orient.receipt",
    "namespace": "core",
    "cost": "shell-cheap",
    "reads": [
-    "orientReceipt"
+    "orientReceipt",
+    "sessionId",
+    "session"
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "exec.pre",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "doctor.ok",
@@ -509,7 +543,12 @@
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "exec.pre",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "file.created",
@@ -524,7 +563,11 @@
     "glob"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "exec.post",
+    "tx.action"
+   ]
   },
   {
    "id": "file.modified",
@@ -539,7 +582,11 @@
     "glob"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "exec.post",
+    "tx.action"
+   ]
   },
   {
    "id": "file.deleted",
@@ -554,7 +601,11 @@
     "glob"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "exec.post",
+    "tx.action"
+   ]
   },
   {
    "id": "file.exists",
@@ -568,7 +619,14 @@
     "path"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "exec.pre",
+    "exec.post",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "file.contains",
@@ -583,7 +641,13 @@
     "text"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.pre",
+    "exec.post",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "file.matches",
@@ -599,7 +663,13 @@
     "target"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.pre",
+    "exec.post",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "git.branch",
@@ -613,7 +683,14 @@
     "pattern"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "exec.pre",
+    "exec.post",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "git.dirty-count",
@@ -629,7 +706,14 @@
     "max"
    ],
    "comparison": true,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "exec.pre",
+    "exec.post",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "time.after",
@@ -642,7 +726,18 @@
     "at"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "tx.action",
+    "tx.close-requested",
+    "tx.sealed",
+    "tx.abort",
+    "tx.stale",
+    "exec.pre",
+    "exec.post"
+   ]
   },
   {
    "id": "time.before",
@@ -655,7 +750,18 @@
     "at"
    ],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "tx.action",
+    "tx.close-requested",
+    "tx.sealed",
+    "tx.abort",
+    "tx.stale",
+    "exec.pre",
+    "exec.post"
+   ]
   },
   {
    "id": "tx.age",
@@ -672,7 +778,12 @@
     "max"
    ],
    "comparison": true,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "tx.stale",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "tx.actions-count",
@@ -688,7 +799,13 @@
     "max"
    ],
    "comparison": true,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.post",
+    "tx.stale",
+    "tx.close-requested"
+   ]
   },
   {
    "id": "condition.javascript",
@@ -700,7 +817,18 @@
     "reads"
    ],
    "comparison": false,
-   "fallback": true
+   "fallback": true,
+   "applicableHooks": [
+    "tx.open",
+    "tx.turn",
+    "tx.action",
+    "tx.close-requested",
+    "tx.sealed",
+    "tx.abort",
+    "tx.stale",
+    "exec.pre",
+    "exec.post"
+   ]
   },
   {
    "id": "orient.not-received",
@@ -711,7 +839,11 @@
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.open",
+    "exec.pre"
+   ]
   },
   {
    "id": "test.green",
@@ -725,7 +857,12 @@
    ],
    "params": [],
    "comparison": false,
-   "fallback": false
+   "fallback": false,
+   "applicableHooks": [
+    "tx.turn",
+    "exec.post",
+    "tx.close-requested"
+   ]
   }
  ],
  "actions": [
