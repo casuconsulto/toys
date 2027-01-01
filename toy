@@ -19,8 +19,8 @@ the fields a deployment manifest will need — so promotion to dev
 (preview tier) and then prod is filling in blanks, not
 restructuring. `toy push` generates toy.json if it's missing.
 
-env: TOYS_SSH_HOST (default tacitus@cloud.casuconsulto.click),
-TOYS_SSH_KEY (default /home/hatch/.ssh/id_ed25519).
+env: TOYS_SSH_HOST (default ubuntu@54.204.96.124, the ec2 box),
+TOYS_SSH_KEY (default /home/hatch/.ssh/bouncer-aws.pem).
 """
 
 import json
@@ -31,9 +31,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
-SSH_HOST = os.environ.get("TOYS_SSH_HOST", "tacitus@cloud.casuconsulto.click")
-SSH_KEY = os.environ.get("TOYS_SSH_KEY", "/home/hatch/.ssh/id_ed25519")
-BOX_IP = "172.86.85.253"
+SSH_HOST = os.environ.get("TOYS_SSH_HOST", "ubuntu@54.204.96.124")
+SSH_KEY = os.environ.get("TOYS_SSH_KEY", "/home/hatch/.ssh/bouncer-aws.pem")
+BOX_IP = "54.204.96.124"
 REPO = Path(os.environ.get("TOYS_REPO", Path(__file__).resolve().parent))
 TOYS_DIR = REPO / "toys"
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")

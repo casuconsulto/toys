@@ -10,4 +10,4 @@ agents: read this first.
 - toy
 - toys/
 - toys-host.service
-- toys_host.py
+- toys-host.js (bun host; toys_host.py kept as rollback)

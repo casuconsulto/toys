@@ -4,11 +4,14 @@ After=network.target
 
 [Service]
 Type=simple
-User=tacitus
+User=ubuntu
 WorkingDirectory=/srv/toys-repo
 Environment=TOYS_ROOT=/srv/toys-repo/toys
-Environment=TOYS_HOST_PORT=8016
-ExecStart=/usr/bin/python3 /srv/toys-repo/toys_host.py
+Environment=TOYS_HOST_PORT=8017
+ExecStart=/home/ubuntu/.bun/bin/bun /srv/toys-repo/toys-host.js
+MemoryHigh=48M
+MemoryMax=128M
+MemorySwapMax=32M
 Restart=on-failure
 RestartSec=2
 

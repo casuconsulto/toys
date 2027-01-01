@@ -11,9 +11,13 @@ current toys, each live at `https://<name>.toys.casuconsulto.click/`:
 (one emoji in, a blown-up version of that emoji made out of that
 emoji out), `suno-art-dice` (art dice for Suno style prompts),
 `tree` (interactive tree view of the casuconsulto.click
-estate), `shellvetica` (a unix shell inside a font), and `the`
+estate), `shellvetica` (a unix shell inside a font), `the`
 (every character wrapped in discord spoiler tags, censored one
-at a time).
+at a time), `casu-explorer` (graphical explorer for the casu
+estate), and `casu-shell` (a real casu-shell in a sandboxed web
+terminal — the one toy with a backend, served by its own service
+behind an explicit caddy block; its directory here is what the
+directory page and the tls ask gate read).
 
 toys are ideas, not projects: disposable, static-only, and outside
 the site's deployment architecture. (the toys-host server itself
@@ -38,8 +42,9 @@ the `toy` script in this repo manages the toybox:
 pushing commits only `toys/<name>/`, pushes to GitHub, and the
 server pulls the checkout it serves from. this needs write access
 to the repo and ssh access to the server (`TOYS_SSH_HOST`, default
-`tacitus@cloud.casuconsulto.click`, and `TOYS_SSH_KEY`, default
-`~/.ssh/id_ed25519`, override the ssh target) — it
+`ubuntu@54.204.96.124` — the ec2 box, canonical since 2026-12-31 —
+and `TOYS_SSH_KEY`, default `~/.ssh/bouncer-aws.pem`, override the
+ssh target) — it
 is the site owner's workflow, not a public service. anyone can
 browse the toys, though: they are public, just marked
 `noindex` so search engines leave them alone.
@@ -87,12 +92,14 @@ when a toy becomes a project:
   invented label already resolves.
 - **caddy** (the web server): one wildcard site block for
   `*.toys.casuconsulto.click` with on-demand TLS, proxying to the
-  toy host on `127.0.0.1:8016` — see `caddy/toys.caddy`. a
+  toy host on `127.0.0.1:8017` (8016 on ec2 is tasks-preview) —
+  see `caddy/toys.caddy`. a
   certificate is minted for a label only when the toy host's
   `/ask` endpoint approves it (the toy's directory exists), so
   random labels cannot burn Let's Encrypt rate limits.
-- **toys-host** (`toys_host.py`, Python standard library only,
-  systemd unit `toys-host.service`): routes by Host header —
+- **toys-host** (`toys-host.js`, javascript/bun, no dependencies,
+  systemd unit `toys-host.service`; ported from `toys_host.py`
+  2026-12-31, python kept as rollback): routes by Host header —
   directory page at the apex, static files per toy, fallback to
   `index.html` for extensionless paths (single-page apps),
   `x-robots-tag: noindex, nofollow` and no-cache html on every
@@ -103,10 +110,13 @@ when a toy becomes a project:
 ## structure
 
 - `toy` — the management CLI described above.
-- `toys_host.py` — the static host.
+- `toys-host.js` — the static host (bun). `toys_host.py` — the
+  python original, kept as rollback.
 - `toys/<name>/` — the toys themselves.
 - `caddy/toys.caddy`, `toys-host.service` — server configuration.
-- `tests/` — host tests: `python3 -m unittest discover -s tests`.
+- `tests/` — host tests: `bun test tests/toys-host.test.js`
+  (the python suite, `python3 -m unittest discover -s tests`,
+  still covers the rollback original).
 
 ## history
 

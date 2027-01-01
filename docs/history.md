@@ -46,3 +46,14 @@ porkbun api key on the box.
   (`toys-host`) in the wave-0 reconcile; individual toys still
   have none, by design. promotion target is now the casuconsulto
   org, not ozmos343 as originally documented above.
+
+- 2026-12-31: canonical moved cloudzy -> ec2 (wave4 migration:
+  dns `toys` + `*.toys` -> 54.204.96.124, checkout exact-copied to
+  ec2 `/srv/toys-repo`, caddy on-demand ask + proxy
+  127.0.0.1:8017 because 8016 on ec2 is tasks-preview; cloudzy
+  unit stopped, then disabled at the js port). same day the host
+  itself ported python -> javascript/bun (`toys-host.js`,
+  prod-direct, differential parity vs `toys_host.py`, which stays
+  in repo + on box as rollback with the pre-port unit backup).
+  resident dedicated unit: `/ask` sits in caddy's cert-issuance
+  path, so no socket-activation cold start on the gate.
