@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dialect detector — what accent does this sound like?</title>
+<meta name="description" content="read a paragraph, get an accent resemblance verdict from phonemes. guest mode for showing people.">
+<meta property="og:title" content="dialect detector">
+<meta property="og:description" content="read the paragraph. the phonemes place the accent.">
+<meta property="og:image" content="/assets/og.svg">
+<meta property="og:type" content="website">
+<style>
+:root{--bg:#101014;--fg:#f2f0e9;--mut:#a8a49a;--acc:#7ee787;--card:#1a1a20;--line:#33333d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:17px/1.55 system-ui,sans-serif;padding:1rem;max-width:44rem;margin-inline:auto}
+h1{font-size:1.6rem;margin:.4rem 0} .mut{color:var(--mut)} .card{background:var(--card);
+border:1px solid var(--line);border-radius:14px;padding:1rem;margin:1rem 0}
+#phrase{font-size:1.45rem;line-height:1.6}
+button{background:var(--acc);color:#0b0f0c;border:0;border-radius:999px;
+padding:.8rem 1.4rem;font-size:1.05rem;font-weight:650;cursor:pointer}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button:disabled{opacity:.45} textarea{width:100%;min-height:6rem;background:#0c0c10;color:var(--fg);
+border:1px solid var(--line);border-radius:10px;padding:.7rem;font-size:1.05rem}
+#verdict{font-size:2rem;font-weight:750} .bar{height:.65rem;background:#26262f;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)} table{width:100%;border-collapse:collapse}
+td,th{padding:.35rem .2rem;border-bottom:1px solid var(--line);text-align:left}
+details{margin:.6rem 0} summary{cursor:pointer} .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+label{cursor:pointer} .pill{border:1px solid var(--line);border-radius:99px;padding:.15rem .6rem}
+</style></head><body>
+<h1>dialect detector</h1>
+<p class="mut">read the paragraph out loud. the phonemes place the accent —
+resemblance to reference speakers, not identity. works on guests:
+hand them the phone.</p>
+
+<div class="card">
+  <div class="mut">read this, in your normal voice (or your best attempt at another one)</div>
+  <p id="phrase"></p>
+  <details><summary>extra contrast phrases</summary><div id="extra"></div></details>
+</div>
+
+<div class="card">
+  <h2>record</h2>
+  <p class="mut" id="consent">consent, plain: recording is processed for a verdict
+  <strong>in this browser</strong> — the phoneme model runs on-device when it loads.
+  nothing is stored or shared by default. saving an attempt is opt-in below.
+  if the on-device model cannot load, no recording is sent anywhere; use the ipa box.</p>
+  <div class="row">
+    <button id="rec">● record</button>
+    <span id="recstate" class="mut">not recording</span>
+  </div>
+  <p id="audiostatus" class="mut"></p>
+</div>
+
+<div class="card">
+  <h2>or paste / dictate ipa</h2>
+  <textarea id="ipa" placeholder="pʰliz kʰɑl stɛlə æsk ɚ tə bɹɪŋ ðiz θɪŋz…"></textarea>
+  <div class="row" style="margin-top:.6rem">
+    <button id="go">place this accent</button>
+    <label><input type="checkbox" id="save"> save attempt on this device</label>
+  </div>
+</div>
+
+<div class="card" id="result" hidden>
+  <div class="mut">sounds most like</div>
+  <div id="verdict"></div>
+  <div class="row"><span class="pill" id="conf"></span><span class="pill" id="tokens"></span></div>
+  <h3>regions, ranked</h3><div id="regions"></div>
+  <h3>nearest places in the reference set</h3><div id="places"></div>
+  <h3>why — feature evidence</h3><ul id="evidence"></ul>
+  <div class="row">
+    <button id="share" class="ghost">share result card</button>
+    <button id="copy" class="ghost">copy verdict text</button>
+  </div>
+  <canvas id="card" width="1200" height="630" hidden></canvas>
+</div>
+
+<div class="card">
+  <h2>methodology, honestly</h2>
+  <p id="method" class="mut">loading reference profiles…</p>
+  <p class="mut">reference data: speech accent archive, george mason university
+  (accent.gmu.edu), english-native speakers reading the same paragraph,
+  CC-BY-NC-SA 4.0. classifier: phoneme n-grams + targeted features
+  (rhoticity, cot–caught, t-flapping, glottal stops), nearest profile.
+  it classifies the attempt — an impression gets placed as the accent it
+  most resembles. thin reference regions label themselves via counts.</p>
+  <details><summary>reference coverage</summary><div id="coverage"></div></details>
+  <details><summary>saved attempts (this device only)</summary><div id="history"></div></details>
+</div>
+
+<script type="module">
+import { PHRASES, classify } from '/assets/classifier.mjs';
+const $ = id => document.getElementById(id);
+$('phrase').textContent = PHRASES[0].text;
+$('extra').innerHTML = PHRASES.slice(1).map(p =>
+  `<p><strong>${p.label}</strong> — ${p.text}<br><span class="mut">${p.why}</span></p>`).join('');
+let profiles = null, last = null;
+fetch('/assets/profiles.json').then(r => r.json()).then(p => {
+  profiles = p;
+  const m = p.methodology;
+  $('method').textContent =
+    `${p.coverage.reduce((a, c) => a + c.speakers, 0)} reference speakers. ` +
+    `held-out region accuracy: ${(m.heldOut.accuracy * 100).toFixed(1)}% ` +
+    `(${m.heldOut.correct}/${m.heldOut.test} speakers the profiles never saw). ` +
+    `that number is the honesty ceiling — accents are continua, not boxes.`;
+  $('coverage').innerHTML = '<table>' + p.coverage.map(c =>
+    `<tr><td>${c.region}</td><td>${c.speakers} speakers</td></tr>`).join('') + '</table>';
+}).catch(() => $('method').textContent = 'reference profiles failed to load — verdict unavailable, not empty.');
+
+function show(r) {
+  last = r;
+  if (r.error) { alert(r.error); return; }
+  $('result').hidden = false;
+  $('verdict').textContent = r.verdict.replace('us-', 'us · ');
+  $('conf').textContent = `confidence ${Math.round(r.confidence * 100)}%`;
+  $('tokens').textContent = `${r.tokens} phonemes`;
+  const max = r.regions.at(-1).distance || 1;
+  $('regions').innerHTML = r.regions.map(x =>
+    `<div class="row"><span style="min-width:9rem">${x.name}</span>
+     <span class="bar" style="flex:1"><i style="width:${Math.max(4, 100 - x.distance / max * 100)}%"></i></span>
+     <span class="mut">${x.count} ref</span></div>`).join('');
+  $('places').innerHTML = '<table>' + r.places.map(x =>
+    `<tr><td>${x.name}</td><td>${x.region}</td><td class="mut">${x.count} ref</td></tr>`).join('') + '</table>';
+  $('evidence').innerHTML = r.evidence.map(e => `<li>${e}</li>`).join('');
+  $('result').scrollIntoView({ behavior: 'smooth' });
+  if ($('save').checked) {
+    const h = JSON.parse(localStorage.getItem('dialect-history') || '[]');
+    h.unshift({ at: new Date().toISOString(), verdict: r.verdict, confidence: r.confidence });
+    localStorage.setItem('dialect-history', JSON.stringify(h.slice(0, 50)));
+    renderHistory();
+  }
+}
+function renderHistory() {
+  const h = JSON.parse(localStorage.getItem('dialect-history') || '[]');
+  $('history').innerHTML = h.length ? h.map(x =>
+    `<p>${x.at.slice(0, 16).replace('T', ' ')} — ${x.verdict} (${Math.round(x.confidence * 100)}%)</p>`).join('')
+    : '<p class="mut">none saved. saving is opt-in.</p>';
+}
+renderHistory();
+$('go').onclick = () => {
+  if (!profiles) return alert('profiles still loading');
+  show(classify($('ipa').value, profiles));
+};
+$('copy').onclick = () => last && navigator.clipboard.writeText(
+  `dialect detector: sounds most like ${last.verdict} (${Math.round(last.confidence * 100)}% confidence). ${last.evidence.join('; ')}`);
+$('share').onclick = async () => {
+  if (!last) return;
+  const c = $('card'), x = c.getContext('2d');
+  x.fillStyle = '#101014'; x.fillRect(0, 0, 1200, 630);
+  x.fillStyle = '#a8a49a'; x.font = '36px system-ui';
+  x.fillText('dialect detector — sounds most like', 70, 150);
+  x.fillStyle = '#f2f0e9'; x.font = 'bold 110px system-ui';
+  x.fillText(last.verdict, 70, 290);
+  x.fillStyle = '#7ee787'; x.font = '44px system-ui';
+  x.fillText(`confidence ${Math.round(last.confidence * 100)}% · ${last.tokens} phonemes`, 70, 380);
+  x.fillStyle = '#a8a49a'; x.font = '32px system-ui';
+  last.evidence.slice(0, 3).forEach((e, i) => x.fillText(e.slice(0, 62), 70, 460 + i * 48));
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], 'dialect-verdict.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file], title: 'dialect detector' });
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'dialect-verdict.png'; a.click(); }
+};
+// audio: on-device phoneme model via transformers.js; honest failure, no upload fallback.
+let recorder = null, chunks = [];
+$('rec').onclick = async () => {
+  if (recorder?.state === 'recording') { recorder.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recorder = new MediaRecorder(stream); chunks = [];
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      $('rec').textContent = '● record'; $('recstate').textContent = 'processing on-device…';
+      try {
+        const { AutoModelForCTC, Wav2Vec2FeatureExtractor } =
+          await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+        const id = 'qnighy/wav2vec2-xlsr-53-espeak-cv-ft-ONNX';
+        $('audiostatus').textContent = 'loading on-device phoneme model (~230mb, cached after first time)…';
+        const model = await AutoModelForCTC.from_pretrained(id, { dtype: 'q4' });
+        const extractor = await Wav2Vec2FeatureExtractor.from_pretrained(id);
+        const vocab = [];
+        for (const [tok, i] of Object.entries(await (await fetch(
+          `https://huggingface.co/${id}/resolve/main/vocab.json`)).json())) vocab[i] = tok;
+        const buf = await new Blob(chunks).arrayBuffer();
+        const ctx = new AudioContext({ sampleRate: 16000 });
+        const audio = await ctx.decodeAudioData(buf);
+        const { logits } = await model(await extractor(audio.getChannelData(0)));
+        const [, frames, size] = logits.dims; const data = logits.data;
+        let ipa = '', prev = -1;
+        for (let t = 0; t < frames; t++) {
+          let best = 0;
+          for (let v = 1; v < size; v++) if (data[t * size + v] > data[t * size + best]) best = v;
+          if (best === prev) continue; prev = best;
+          if (best !== 0 && vocab[best]) ipa += vocab[best] === '|' ? ' ' : vocab[best];
+        }
+        ipa = ipa.trim().toLowerCase();
+        $('ipa').value = ipa;
+        $('audiostatus').textContent = 'phoneme transcription (on-device): ' + ipa;
+        $('recstate').textContent = 'done — nothing left this device';
+        if (profiles) show(classify(ipa, profiles));
+      } catch (e) {
+        $('recstate').textContent = 'stopped';
+        $('audiostatus').textContent =
+          'on-device phoneme model could not load (' + e.message.slice(0, 120) +
+          '). recording was not sent anywhere. paste/dictate ipa below instead.';
+      }
+    };
+    recorder.start();
+    $('rec').textContent = '■ stop'; $('recstate').textContent = 'recording — read the paragraph';
+  } catch (e) { $('audiostatus').textContent = 'microphone unavailable: ' + e.message; }
+};
+</script></body></html>
